@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta property="og:title" content="Hogwarts İzleme Gecesi">
-<meta property="og:description" content="25 Aralık 2026, İstanbul. Sana bir mektup var.">
+<meta property="og:title" content="Hogwarts’a Dönüş">
+<meta property="og:description" content="HBO’nun Harry Potter dizisi, ilk bölüm gecesi. 25 Aralık 2026, İstanbul. Sana bir mektup var.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://ezgiediz.github.io/hogwarts-izleme-gecesi/castle-cine.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="25 Aralık 2026, İstanbul. Sana bir mektup var.">
+<meta name="description" content="HBO’nun Harry Potter dizisi, ilk bölüm gecesi. 25 Aralık 2026, İstanbul. Sana bir mektup var.">
 </head>
 <body>
-<title>Hogwarts İzleme Gecesi</title>
+<title>Hogwarts’a Dönüş</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=EB+Garamond:ital,wght@0,400..600;1,400..500&family=Fondamento:ital@0;1&display=swap');
 
@@ -63,6 +63,8 @@ button,input,textarea{font:inherit;color:inherit}
 .bar{display:flex;align-items:center;justify-content:center;padding:0 var(--gutter);text-align:center}
 .billing{font-stretch:125%;font-weight:400;font-size:11px;letter-spacing:.42em;text-transform:uppercase;color:var(--ash);margin:0;padding-left:.42em}
 .bar.bottom{flex-direction:column;gap:6px}
+@media (max-width:520px){.bar.top .billing{letter-spacing:.26em;padding-left:.26em;font-size:10.5px;white-space:nowrap}}
+@media (max-width:360px){.bar.top .billing{letter-spacing:.16em;padding-left:.16em;font-size:10px}}
 .bar.bottom .date{font-family:var(--serif);font-size:clamp(19px,2.2vw,24px);letter-spacing:.04em;color:var(--bone);margin:0}
 .bar.bottom .where{margin:0}
 .frame{position:relative;overflow:hidden;background:#000}
@@ -70,7 +72,8 @@ button,input,textarea{font:inherit;color:inherit}
 .frame::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(90% 75% at 50% 52%,transparent 30%,rgba(0,0,0,.72) 100%),linear-gradient(to bottom,rgba(0,0,0,.78),rgba(0,0,0,.35) 28%,transparent 46%,transparent 54%,rgba(0,0,0,.85) 100%)}
 .title{position:absolute;left:0;right:0;bottom:clamp(22px,6%,56px);z-index:2;text-align:center;padding:0 var(--gutter)}
-.title h1{margin:0;font-family:var(--serif);font-weight:400;font-optical-sizing:auto;font-size:clamp(60px,10vw,138px);line-height:1;letter-spacing:.015em;color:var(--bone)}
+.title h1 i{display:block;font-style:italic}
+.title h1{margin:0;font-family:var(--serif);font-weight:400;font-optical-sizing:auto;font-size:clamp(52px,8.6vw,112px);line-height:1.04;letter-spacing:.015em;color:var(--bone)}
 .title p{margin:clamp(12px,1.9vw,26px) 0 0;font-stretch:125%;font-weight:300;font-size:clamp(11px,1.15vw,14px);letter-spacing:.62em;padding-left:.62em;text-transform:uppercase;color:var(--bone)}
 
 .card{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:0 28px;text-align:center;pointer-events:none;opacity:0}
@@ -371,12 +374,12 @@ footer .billing{margin-top:22px;display:block}
 <div class="grain" aria-hidden="true"></div>
 
 <header class="hero" id="top" lang="tr">
-  <div class="bar top"><p class="billing" data-a="bars">Yeni dizinin ilk bölümü</p></div>
+  <div class="bar top"><p class="billing" data-a="bars">HBO’nun Harry Potter dizisi</p></div>
   <div class="frame">
     <img class="still" src="castle-cine.jpg" alt="Gece, karlı bir kayalığın üstünde ışıkları yanan bir şato; altında sisli, karanlık bir göl." width="1080" height="1920">
     <div class="title">
-      <h1>Hogwarts</h1>
-      <p>İzleme Gecesi</p>
+      <h1>Hogwarts’a <i>Dönüş</i></h1>
+      <p>İlk bölüm gecesi</p>
     </div>
     <div class="card" id="c1" aria-hidden="true"><p class="billing">Yıllar sonra</p></div>
     <div class="card" id="c2" aria-hidden="true"><p class="line">Hikâye yeniden başlıyor.</p></div>
@@ -426,13 +429,13 @@ footer .billing{margin-top:22px;display:block}
 
         <article class="letter paper" id="letter">
           <header class="l-head">
-            <p class="l-kicker">Yeni dizinin ilk bölümü</p>
-            <h3 class="l-title">Hogwarts İzleme Gecesi</h3>
+            <p class="l-kicker">HBO’nun Harry Potter dizisi · İlk bölüm</p>
+            <h3 class="l-title">Hogwarts’a Dönüş</h3>
             <p class="l-date">25 Aralık 2026, Cuma · İstanbul</p>
           </header>
           <span class="l-rule" aria-hidden="true"></span>
           <p class="l-salute">Sevgili Kuzen,</p>
-          <p>Yeni Harry Potter dizisi 25 Aralık’ta başlıyor. Çocukluğumuzdan beri bizim olan bu hikâyenin ilk bölümünü hep birlikte izliyoruz.</p>
+          <p>HBO’nun yeni Harry Potter dizisi 25 Aralık’ta başlıyor. Çocukluğumuzdan beri bizim olan bu hikâyenin ilk bölümünü hep birlikte izliyoruz.</p>
           <p>Hogwarts’ta bir gece bizi bekliyor: temalı bir büfe, iksir kokteylleri ve kanepede sana ayrılmış bir yer.</p>
           <dl class="l-details">
             <dt>Tarih</dt><dd>25 Aralık 2026, Cuma</dd>
@@ -478,7 +481,7 @@ footer .billing{margin-top:22px;display:block}
 
       <form class="ticket" id="form" autocomplete="on" novalidate>
         <div class="main">
-          <div class="t-head"><strong>İzleme Gecesi</strong><span>Davetiye</span></div>
+          <div class="t-head"><strong>Hogwarts’a Dönüş</strong><span>Davetiye</span></div>
           <div class="field">
             <label class="lbl" for="guest">Adın</label>
             <input type="text" id="guest" name="guest" maxlength="40" placeholder="Adını yaz" autocomplete="given-name">
