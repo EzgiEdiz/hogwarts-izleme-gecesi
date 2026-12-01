@@ -715,6 +715,54 @@ footer .billing{margin-top:22px;display:block}
 
   let state = 'closed'; // closed | playing | open
   const L = []; let cam = null;
+  /* A small keyframe player of our own. The browser's animation engine is not used for the letter:
+     on iPhone, paused animations that are moved by hand keep running in between, which made the
+     envelope jump back and forth. Here every frame is computed from the scroll position alone. */
+  const NUM = /-?\d*\.?\d+/g;
+  function bez(str) {
+    const m = /cubic-bezier\(([^)]+)\)/.exec(str || ''); if (!m) return x => x;
+    const [x1, y1, x2, y2] = m[1].split(',').map(Number);
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    return x => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let lo = 0, hi = 1, t = x;
+      for (let i = 0; i < 24; i++) { const v = ((ax * t + bx) * t + cx) * t; if (Math.abs(v - x) < 1e-5) break; if (v < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+      return ((ay * t + by) * t + cy) * t;
+    };
+  }
+  function track(kf) {
+    const n = kf.length, props = {};
+    kf.forEach((k, i) => {
+      const off = k.offset != null ? k.offset : i / (n - 1);
+      Object.keys(k).forEach(p => { if (p === 'offset') return; const v = String(k[p]);
+        (props[p] = props[p] || []).push({ off, v, tpl: v.replace(NUM, '#'), nums: (v.match(NUM) || []).map(Number) }); });
+    });
+    return props;
+  }
+  function valueAt(stops, prop, q) {
+    if (q <= stops[0].off) return stops[0].v;
+    const lastS = stops[stops.length - 1]; if (q >= lastS.off) return lastS.v;
+    let i = 1; while (stops[i].off < q) i++;
+    const a = stops[i - 1], b = stops[i], f = (q - a.off) / (b.off - a.off);
+    if (prop === 'zIndex' || prop === 'visibility' || a.tpl !== b.tpl || !a.nums.length) return f < .5 ? a.v : b.v;
+    let k = 0; return a.tpl.replace(/#/g, () => { const x = a.nums[k] + (b.nums[k] - a.nums[k]) * f; k++; return String(Math.round(x * 1000) / 1000); });
+  }
+  const applied = new Map();
+  function render(t) {
+    const want = new Map();
+    for (let i = 0; i < L.length; i++) {
+      const a = L[i], local = t - a.delay; let q;
+      if (local < 0) { if (a.fill !== 'both') continue; q = 0; }
+      else if (local >= a.dur) { if (a.fill === 'none') continue; q = 1; }
+      else q = a.ease(local / a.dur);
+      let m = want.get(a.el); if (!m) want.set(a.el, m = {});
+      for (const p in a.props) m[p] = valueAt(a.props[p], p, q);
+    }
+    applied.forEach((old, el) => { const m = want.get(el) || {}; for (const p in old) if (!(p in m)) el.style[p] = ''; });
+    want.forEach((m, el) => { const old = applied.get(el) || {}; for (const p in m) if (old[p] !== m[p]) el.style[p] = m[p]; });
+    applied.clear(); want.forEach((m, el) => applied.set(el, m));
+  }
+  function clearAnim() { applied.forEach((old, el) => { for (const p in old) el.style[p] = ''; }); applied.clear(); L.length = 0; }
   let G = {};
   function measure() {
     const W = letter.offsetWidth, H = letter.offsetHeight;
@@ -727,7 +775,7 @@ footer .billing{margin-top:22px;display:block}
     if (state === 'open') return;
     state = 'open';
     stage.classList.add('is-open');
-    L.forEach(a => a.cancel()); L.length = 0;
+    clearAnim();
     if (cam) cam.remove();
     stage.style.height = '';
     measure();
@@ -767,17 +815,17 @@ footer .billing{margin-top:22px;display:block}
     slot.appendChild(cam);
     slot.style.clipPath = `inset(-3000px -3000px ${He - (ey + He)}px -3000px)`;
 
-    const X = (el, kf, o) => { const a = el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.45,0,.2,1)' }, o)); L.push(a); return a; };
+    const X = (el, kf, o) => { const a = { el, props: track(kf), delay: o.delay || 0, dur: o.duration, ease: bez(o.easing || 'cubic-bezier(.45,0,.2,1)'), fill: o.fill || 'both' }; L.push(a); return a; };
     const T = { flipEnd: 1000, crack: 1150, flap: 1250, rise: 2050, settle: 3050, unfold: 3950 };
     const D = 820, gap = 560;
 
     // 1. turn the envelope over
-    X(envFlip, [{transform:'perspective(1400px) rotateY(0)'},{transform:'perspective(1400px) translateY(-10px) rotateY(-90deg)',offset:.5},{transform:'perspective(1400px) rotateY(-180deg)'}], {duration:1000, easing:'cubic-bezier(.6,0,.3,1)'});
+    X(envFlip, [{transform:'perspective(1400px) translateY(0px) rotateY(0deg)'},{transform:'perspective(1400px) translateY(-10px) rotateY(-90deg)',offset:.5},{transform:'perspective(1400px) translateY(0px) rotateY(-180deg)'}], {duration:1000, easing:'cubic-bezier(.6,0,.3,1)'});
     X(envFlip, [{visibility:'visible'},{visibility:'hidden'}], {delay:T.flipEnd, duration:1});
     X(envBack, [{visibility:'hidden'},{visibility:'visible'}], {delay:T.flipEnd, duration:1});
     X(slot, [{visibility:'hidden'},{visibility:'visible'}], {delay:T.flipEnd, duration:1});
     // 2. seal gives, flap opens
-    X(sealB, [{transform:'none'},{transform:'translate(.5px,2px) rotate(2.5deg)'}], {delay:T.crack, duration:260, easing:'cubic-bezier(.2,.8,.3,1)'});
+    X(sealB, [{transform:'translate(0px,0px) rotate(0deg)'},{transform:'translate(0.5px,2px) rotate(2.5deg)'}], {delay:T.crack, duration:260, easing:'cubic-bezier(.2,.8,.3,1)'});
     X(flap, [{transform:'perspective(900px) rotateX(0deg)'},{transform:'perspective(900px) rotateX(180deg)'}], {delay:T.flap, duration:800});
     X(flap, [{zIndex:4},{zIndex:1}], {delay:T.flap + 400, duration:1});
     // 3. the letter comes out
@@ -786,7 +834,7 @@ footer .billing{margin-top:22px;display:block}
     X(cam, [{transform:t0},{transform:t1}], {delay:T.rise, duration:900, easing:'cubic-bezier(.4,0,.25,1)'});
     const sink = Math.min(90, P * s * .3);
     [flap, eBody, sealB].forEach(el => {
-      X(el, [{translate:'0 0'},{translate:`0 ${sink}px`}], {delay:T.rise, duration:900, easing:'cubic-bezier(.4,0,.25,1)'});
+      X(el, [{translate:'0px 0px'},{translate:`0px ${sink}px`}], {delay:T.rise, duration:900, easing:'cubic-bezier(.4,0,.25,1)'});
       X(el, [{translate:`0 ${sink}px`},{translate:`0 ${sink + 40}px`}], {delay:T.settle, duration:800, easing:'cubic-bezier(.3,0,.2,1)', fill:'forwards'});
     });
     X(slot, [{zIndex:2, clipPath:slot.style.clipPath},{zIndex:10, clipPath:'none'}], {delay:T.settle, duration:1});
@@ -802,8 +850,7 @@ footer .billing{margin-top:22px;display:block}
       X(p.querySelector(':scope > .ff.back > .shade'), [{opacity:0},{opacity:.3,offset:.5},{opacity:.3}], {delay:d, duration:D});
       X(panels[k - 1].querySelector(':scope > .ff.front > .shade'), [{opacity:0},{opacity:.16,offset:.35},{opacity:0}], {delay:d, duration:D, fill:'none'});
     }
-    L.forEach(a => a.pause());
-    total = Math.max.apply(null, L.map(a => a.effect.getComputedTiming().endTime));
+    total = Math.max.apply(null, L.map(a => a.delay + a.dur));
   }
 
   const canAnimate = !reduce && Element.prototype.animate && 'IntersectionObserver' in window;
@@ -844,12 +891,12 @@ footer .billing{margin-top:22px;display:block}
       else {
         if (wasOpen) { wasOpen = false; stage.classList.remove('is-open'); stage.style.height = closedH + 'px'; }
         const t = Math.min(cur, total - 1);
-        for (let i = 0; i < L.length; i++) L[i].currentTime = t;
+        render(t);
       }
       if (cur !== tgt) raf = requestAnimationFrame(apply); else last = 0;
     }
     function buildAnim() {
-      L.forEach(a => a.cancel()); L.length = 0;
+      clearAnim();
       if (cam) { cam.remove(); cam = null; }
       stage.classList.remove('is-open'); stage.style.height = ''; wasOpen = false;
       state = 'closed';
