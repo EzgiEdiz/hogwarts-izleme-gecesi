@@ -660,7 +660,7 @@ footer .billing{margin-top:22px;display:block}
 <footer lang="tr">
   <div class="wrap">
     <p class="bye">Kanepede görüşürüz.</p>
-    <span class="billing">25.12.2026 <span id="build" style="opacity:.55">· sürüm 9</span></span>
+    <span class="billing">25.12.2026 <span id="build" style="opacity:.55">· sürüm 10</span></span>
   </div>
 </footer>
 
@@ -750,6 +750,12 @@ footer .billing{margin-top:22px;display:block}
     let k = 0; return a.tpl.replace(/#/g, () => { const x = a.nums[k] + (b.nums[k] - a.nums[k]) * f; k++; return String(Math.round(x * 1000) / 1000); });
   }
   const applied = new Map();
+  /* The stage keeps its closed height while playing; what follows is moved with a transform instead,
+     so no frame of the opening causes a page layout. */
+  const followers = [document.querySelector('.count'), document.querySelector('.rsvp'), document.querySelector('footer')].filter(Boolean);
+  let pushed = 0;
+  function push(d) { d = Math.round(d * 10) / 10; if (d === pushed) return; pushed = d; followers.forEach(f => { f.style.transform = d ? `translate3d(0,${d}px,0)` : ''; }); }
+  function setS(el, p, v) { if (el === stage && p === 'height') { push(v === '' ? 0 : parseFloat(v) - closedH); return; } el.style[p] = v; }
   function render(t) {
     const want = new Map();
     for (let i = 0; i < L.length; i++) {
@@ -760,11 +766,11 @@ footer .billing{margin-top:22px;display:block}
       let m = want.get(a.el); if (!m) want.set(a.el, m = {});
       for (const p in a.props) m[p] = valueAt(a.props[p], p, q);
     }
-    applied.forEach((old, el) => { const m = want.get(el) || {}; for (const p in old) if (!(p in m)) el.style[p] = ''; });
-    want.forEach((m, el) => { const old = applied.get(el) || {}; for (const p in m) if (old[p] !== m[p]) el.style[p] = m[p]; });
+    applied.forEach((old, el) => { const m = want.get(el) || {}; for (const p in old) if (!(p in m)) setS(el, p, ''); });
+    want.forEach((m, el) => { const old = applied.get(el) || {}; for (const p in m) if (old[p] !== m[p]) setS(el, p, m[p]); });
     applied.clear(); want.forEach((m, el) => applied.set(el, m));
   }
-  function clearAnim() { applied.forEach((old, el) => { for (const p in old) el.style[p] = ''; }); applied.clear(); L.length = 0; }
+  function clearAnim() { applied.forEach((old, el) => { for (const p in old) setS(el, p, ''); }); push(0); applied.clear(); L.length = 0; }
   let G = {};
   function measure() {
     const W = letter.offsetWidth, H = letter.offsetHeight;
@@ -803,7 +809,7 @@ footer .billing{margin-top:22px;display:block}
       p.style.height = (k < n - 1 ? P : H - (n - 1) * P) + 'px';
       const f = document.createElement('div'); f.className = 'ff front';
       const c = letter.cloneNode(true); c.removeAttribute('id');
-      c.style.cssText += `;position:absolute;top:${-k * P}px;left:0;width:${W}px;margin:0;opacity:1;box-shadow:none`;
+      c.style.cssText += `;position:absolute;top:${-k * P}px;left:0;width:${W}px;margin:0;opacity:1;box-shadow:inset 0 0 70px rgba(125,88,38,.26),inset 0 0 14px rgba(110,75,30,.22)`;
       c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
       const sh = document.createElement('div'); sh.className = 'shade';
       f.append(c, sh); p.append(f);
@@ -842,6 +848,8 @@ footer .billing{margin-top:22px;display:block}
     X(slot, [{zIndex:2, clipPath:slot.style.clipPath},{zIndex:10, clipPath:'none'}], {delay:T.settle, duration:1});
     // 4. it is laid down, the envelope leaves
     X(cam, [{transform:t1},{transform:'translate(0px,0px) scale(1)'}], {delay:T.settle, duration:900, easing:'cubic-bezier(.5,0,.2,1)', fill:'forwards'});
+    X(stage, [{height:He + 'px'},{height:P + 'px'}], {delay:T.settle, duration:900});
+    X(envBack, [{opacity:1},{opacity:0}], {delay:T.unfold, duration:500, fill:'forwards'});
     // 5. unfold, panel by panel
     let last;
     for (let k = 1; k < n; k++) {
@@ -852,6 +860,7 @@ footer .billing{margin-top:22px;display:block}
       X(p.querySelector(':scope > .ff.back > .shade'), [{opacity:0},{opacity:.3,offset:.5},{opacity:.3}], {delay:d, duration:D});
       X(panels[k - 1].querySelector(':scope > .ff.front > .shade'), [{opacity:0},{opacity:.16,offset:.35},{opacity:0}], {delay:d, duration:D, fill:'none'});
     }
+    X(stage, [{height:P + 'px'},{height:H + 'px'}], {delay:T.unfold, duration:(n - 2) * gap + D * .55, easing:'cubic-bezier(.4,0,.3,1)', fill:'forwards'});
     total = Math.max.apply(null, L.map(a => a.delay + a.dur));
   }
 
@@ -861,59 +870,52 @@ footer .billing{margin-top:22px;display:block}
     finalize();
     fontsReady.then(measure);
   } else {
-    /* The opening is tied to scroll: it holds the envelope in place while you scroll through it,
-       and rewinds when you scroll back up. */
-    function geom() {
-      /* Pinned with position:sticky so the browser holds it still (a scripted offset lags behind touch scrolling). */
-      let track = stage.parentNode;
-      if (!track.classList.contains('stage-track')) {
-        track = document.createElement('div'); track.className = 'stage-track';
-        stage.parentNode.insertBefore(track, stage); track.appendChild(stage);
-        const sp = document.createElement('div'); sp.className = 'stage-space'; sp.setAttribute('aria-hidden', 'true'); track.appendChild(sp);
-      }
-      const vh = innerHeight, top = Math.round(vh * .34);
-      R = Math.round(vh * 1.7);
-      stage.style.position = 'sticky'; stage.style.top = top + 'px';
-      track.lastChild.style.height = R + 'px';
-      start = track.getBoundingClientRect().top + scrollY - top;
+    /* The opening plays on its own clock. Scrolling only decides the direction: once the envelope is well
+       inside the screen it plays through; when you scroll back up past it, it rewinds. Nothing is tied to
+       the scroll position frame by frame, so uneven scroll events on phones cannot make it shake. */
+    let cur = 0, dir = 0, last = 0;
+    function open(v) {
+      if (v === wasOpen) return; wasOpen = v;
+      if (v) { stage.classList.add('is-open'); stage.style.height = ''; push(0); }
+      else { stage.classList.remove('is-open'); stage.style.height = closedH + 'px'; const m = applied.get(stage); if (m) delete m.height; }
     }
-    /* The sheet follows the scroll position with a short ease instead of being bolted to it:
-       small finger movements and uneven scroll events no longer show up as shaking. */
-    let cur = 0, last = 0;
-    function apply(now) {
+    function frame(now) {
       raf = 0;
-      if (state === 'closed') return;
-      const p = Math.min(1, Math.max(0, (scrollY - start) / R)), tgt = p * total;
-      const dt = last && now ? Math.min(64, now - last) : 16; last = now || 0;
-      cur += (tgt - cur) * (1 - Math.exp(-dt / 110));
-      if (Math.abs(tgt - cur) < 1) cur = tgt;
-      /* The stage keeps one height while it is pinned, so nothing on the page moves under the finger;
-         the unfolding sheet simply hangs below it into the empty run-out space. */
-      if (p >= 1 && cur >= total) { if (!wasOpen) { wasOpen = true; stage.style.height = ''; stage.classList.add('is-open'); } }
-      else {
-        if (wasOpen) { wasOpen = false; stage.classList.remove('is-open'); stage.style.height = closedH + 'px'; }
-        const t = Math.min(cur, total - 1);
-        render(t);
-      }
-      if (cur !== tgt) raf = requestAnimationFrame(apply); else last = 0;
+      if (dir > 0 && cur < 3050 && stage.getBoundingClientRect().bottom < 0) { dir = 0; last = 0; return; }
+      const dt = last ? Math.min(50, now - last) : 16; last = now;
+      cur = Math.min(total, Math.max(0, cur + dt * (dir > 0 ? 1 : -2.4)));
+      if (cur >= total) { open(true); dir = 0; }
+      else { open(false); render(cur); if (cur <= 0) dir = 0; }
+      if (dir) raf = requestAnimationFrame(frame); else last = 0;
+    }
+    function go(d) {
+      if (state === 'closed' || d === dir) return;
+      if (d > 0 && cur >= total) return; if (d < 0 && cur <= 0) return;
+      dir = d; if (!raf) { last = 0; raf = requestAnimationFrame(frame); }
+    }
+    function check() {
+      const top = stage.getBoundingClientRect().top, vh = innerHeight;
+      if (top < vh * .42) { if (top > -closedH || cur >= 3050) go(1); } else if (top > vh * .78) go(-1);
     }
     function buildAnim() {
+      const done = total > 0 && (wasOpen || cur >= total), frac = total ? cur / total : 0, d0 = dir;
       clearAnim();
       if (cam) { cam.remove(); cam = null; }
       stage.classList.remove('is-open'); stage.style.height = ''; wasOpen = false;
-      state = 'closed';
-      geom(); play(); cur = Math.min(1, Math.max(0, (scrollY - start) / R)) * total; last = 0; apply();
+      state = 'closed'; dir = 0; last = 0;
+      play();
+      cur = done ? total : frac * total;
+      if (done) open(true); else { render(cur); go(d0); }
+      check();
     }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(apply); };
     fontsReady.then(() => {
       buildAnim();
-      addEventListener('scroll', onScroll, { passive: true });
+      addEventListener('scroll', check, { passive: true });
       let rw = innerWidth, rt;
       addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; clearTimeout(rt); rt = setTimeout(buildAnim, 200); });
     });
-    const toEnd = () => window.scrollTo({ top: start + R + 2, behavior: 'smooth' });
-    envFlip.addEventListener('click', toEnd);
-    letter.addEventListener('focusin', () => { if (!stage.classList.contains('is-open')) window.scrollTo(0, start + R + 2); });
+    envFlip.addEventListener('click', () => go(1));
+    letter.addEventListener('focusin', () => { if (!wasOpen && state !== 'closed') { dir = 0; cur = total; open(true); } });
   }
 
   /* ---------- countdown ---------- */
