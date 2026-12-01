@@ -660,7 +660,7 @@ footer .billing{margin-top:22px;display:block}
 <footer lang="tr">
   <div class="wrap">
     <p class="bye">Kanepede görüşürüz.</p>
-    <span class="billing">25.12.2026 <span id="build" style="opacity:.55">· sürüm 10</span></span>
+    <span class="billing">25.12.2026 <span id="build" style="opacity:.55">· sürüm 11</span></span>
   </div>
 </footer>
 
@@ -881,9 +881,17 @@ footer .billing{margin-top:22px;display:block}
     }
     function frame(now) {
       raf = 0;
-      if (dir > 0 && cur < 3050 && stage.getBoundingClientRect().bottom < 0) { dir = 0; last = 0; return; }
       const dt = last ? Math.min(50, now - last) : 16; last = now;
-      cur = Math.min(total, Math.max(0, cur + dt * (dir > 0 ? 1 : -2.4)));
+      /* Scrolling never drives the frames, but it sets the pace: if the reader keeps going, the letter
+         hurries so that it is always unfolding in front of them and cannot be scrolled past unseen. */
+      let rate = -2.4;
+      if (dir > 0) {
+        const r = stage.getBoundingClientRect(), vh = innerHeight, edge = r.top + closedH + pushed;
+        rate = 1;
+        if (cur < 3050) { if (r.bottom < vh * .1) cur = 3050; else if (r.top < vh * .16) rate = 3; }
+        if (cur >= 3050) rate = edge < 0 ? 8 : edge < vh * .6 ? 3 : 1;
+      }
+      cur = Math.min(total, Math.max(0, cur + dt * rate));
       if (cur >= total) { open(true); dir = 0; }
       else { open(false); render(cur); if (cur <= 0) dir = 0; }
       if (dir) raf = requestAnimationFrame(frame); else last = 0;
@@ -895,7 +903,7 @@ footer .billing{margin-top:22px;display:block}
     }
     function check() {
       const top = stage.getBoundingClientRect().top, vh = innerHeight;
-      if (top < vh * .42) { if (top > -closedH || cur >= 3050) go(1); } else if (top > vh * .78) go(-1);
+      if (top < vh * .6) go(1); else if (top > vh * .95) go(-1);
     }
     function buildAnim() {
       const done = total > 0 && (wasOpen || cur >= total), frac = total ? cur / total : 0, d0 = dir;
