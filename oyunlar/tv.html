@@ -679,9 +679,16 @@ function renderAmb() {
     const z = R(.45, 1.15);
     c += '<i class="cdl" style="left:' + R(2, 97).toFixed(1) + '%;top:' + R(-1.5, 3).toFixed(1) + '%;font-size:' + (z * 1.25).toFixed(2) + 'vmin;opacity:' + (.35 + z * .5).toFixed(2) + ';filter:blur(' + ((1.15 - z) * 1.6).toFixed(1) + 'px);animation-duration:' + R(9, 17).toFixed(1) + 's;animation-delay:-' + R(0, 15).toFixed(1) + 's"><b style="animation-duration:' + R(1.6, 2.8).toFixed(2) + 's;animation-delay:-' + R(0, 2).toFixed(2) + 's"></b></i>';
   }
-  const bg = ['salon', 'pencere', 'sade'].includes(params.get('arka')) ? params.get('arka') : 'sade';
+  const bg = params.get('arka') === 'sade' ? 'sade' : 'ay';
   document.body.dataset.bg = bg;
-  amb.innerHTML = (bg === 'sade' ? '' : '<div class="bgimg" style="background-image:url(img/bg-' + bg + '.jpg)"></div><div class="shade"></div>') + '<div class="fog f1"></div><div class="fog f2"></div><div class="glow"></div>' + (bg === 'sade' ? c : '');
+  let bk = '';
+  for (let i = 0; i < 18; i++) {
+    const z = R(.3, 1);
+    bk += '<i class="bk" style="left:' + R(0, 100).toFixed(1) + '%;top:' + R(10, 95).toFixed(1) + '%;width:' + (z * 2.2).toFixed(2) + 'vmin;height:' + (z * 2.2).toFixed(2) + 'vmin;filter:blur(' + (z * 5).toFixed(1) + 'px);opacity:' + (.25 + z * .4).toFixed(2) + ';animation-duration:' + R(18, 34).toFixed(1) + 's;animation-delay:-' + R(0, 30).toFixed(1) + 's"></i>';
+  }
+  amb.innerHTML = bg === 'sade'
+    ? '<div class="fog f1"></div><div class="fog f2"></div><div class="glow"></div>' + c
+    : '<div class="bgimg" style="background-image:url(img/bg-ay.jpg)"></div><div class="fog f1"></div><div class="fog f2"></div><div class="fog f3"></div><div class="flick"></div><div class="shade"></div>' + bk;
 }
 function showToast(av, name) {
   const t = $('#toast');

@@ -319,14 +319,24 @@ body.tv[data-view="de"] .de-night ~ *{opacity:.5}
 
 /* ============================ ANA EKRAN CANLILIĞI ============================ */
 #amb{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-#amb .bgimg{position:absolute;inset:-3%;background:center 40%/cover no-repeat;animation:kenburns 90s ease-in-out infinite alternate;transform-origin:50% 45%}
-#amb .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,8,16,.55),transparent 28%,transparent 72%,rgba(6,8,16,.55)),linear-gradient(180deg,rgba(6,8,16,.55) 0%,rgba(6,8,16,.2) 22%,rgba(6,8,16,.35) 55%,rgba(6,8,16,.88) 82%,#060810 100%),radial-gradient(120% 90% at 50% 40%,transparent 40%,rgba(4,6,12,.6) 100%)}
-body[data-bg="salon"] .backdrop,body[data-bg="pencere"] .backdrop{opacity:0}
-body[data-bg="salon"] #amb .fog,body[data-bg="pencere"] #amb .fog{position:absolute;left:-50%;width:200%;bottom:-8%;height:46%;opacity:.13;pointer-events:none;
+#amb .bgimg{position:absolute;inset:0;background:center 42%/cover no-repeat;animation:dolly 70s ease-in-out infinite alternate;transform-origin:51% 44%}
+@keyframes dolly{from{transform:scale(1.02)}to{transform:scale(1.12)}}
+body[data-bg="ay"] .backdrop{opacity:0}
+#amb .fog{position:absolute;left:-50%;width:200%;bottom:-8%;height:46%;opacity:.13;pointer-events:none;
   background:radial-gradient(22% 55% at 12% 70%,rgba(205,214,238,.9),transparent 70%),radial-gradient(18% 45% at 34% 85%,rgba(205,214,238,.7),transparent 70%),radial-gradient(25% 60% at 58% 75%,rgba(205,214,238,.85),transparent 70%),radial-gradient(20% 50% at 82% 88%,rgba(205,214,238,.7),transparent 70%);
   filter:blur(30px);animation:mist 70s ease-in-out infinite alternate}
 #amb .fog.f2{bottom:-16%;height:40%;opacity:.1;animation-duration:95s;animation-direction:alternate-reverse}
+#amb .fog.f3{bottom:16%;height:26%;opacity:.2;animation-duration:85s}
 @keyframes mist{from{transform:translateX(0)}to{transform:translateX(18%)}}
+body[data-bg="ay"] #amb .fog{mix-blend-mode:screen;opacity:.4;filter:blur(36px)}
+body[data-bg="ay"] #amb .fog.f1{bottom:2%;height:36%;animation-duration:48s}
+body[data-bg="ay"] #amb .fog.f2{bottom:-12%;height:42%;opacity:.32;animation-duration:66s}
+body[data-bg="ay"] #amb .fog.f3{opacity:.2}
+#amb .flick{position:absolute;inset:0;background:radial-gradient(30% 22% at 8% 50%,rgba(255,170,80,.16),transparent 70%),radial-gradient(26% 20% at 88% 58%,rgba(255,170,80,.12),transparent 70%),radial-gradient(40% 30% at 50% 40%,rgba(255,200,120,.06),transparent 70%);mix-blend-mode:screen;animation:flick 3.2s steps(1) infinite}
+@keyframes flick{0%{opacity:.85}17%{opacity:1}31%{opacity:.78}46%{opacity:.95}63%{opacity:.82}79%{opacity:1}91%{opacity:.88}}
+#amb .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,7,14,.5),rgba(5,7,14,.12) 30%,rgba(5,7,14,.12) 70%,rgba(5,7,14,.45)),linear-gradient(180deg,rgba(5,7,14,.55) 0%,rgba(5,7,14,.25) 20%,rgba(5,7,14,.38) 55%,rgba(5,7,14,.6) 84%,rgba(5,7,14,.82) 100%)}
+.bk{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,214,150,.95),rgba(255,180,90,.35) 45%,transparent 70%);mix-blend-mode:screen;animation:bkfloat linear infinite}
+@keyframes bkfloat{0%{transform:translate3d(0,6vh,0);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate3d(2vw,-14vh,0);opacity:0}}
 #amb .glow{position:absolute;inset:0;background:radial-gradient(55% 40% at 50% 8%,rgba(255,196,120,.13),transparent 70%),radial-gradient(30% 30% at 85% 30%,rgba(255,196,120,.06),transparent 70%);animation:breathe 7s ease-in-out infinite}
 @keyframes breathe{0%,100%{opacity:.65}50%{opacity:1}}
 .cdl{position:absolute;width:.34em;height:2.1em;border-radius:.08em .08em .05em .05em;background:linear-gradient(90deg,#b9ad93,#f4ecd8 45%,#cfc3a8);box-shadow:0 0 .6em rgba(255,200,130,.25);animation:candle ease-in-out infinite alternate}
@@ -372,3 +382,8 @@ body.dreaming .tile:nth-child(5),body.dreaming .tile:nth-child(5)::after{animati
 body.dreaming .tile:nth-child(6),body.dreaming .tile:nth-child(6)::after{animation-delay:10s}
 @keyframes sheen{0%{transform:translateX(-120%);opacity:0}3%{opacity:1}14%{transform:translateX(120%);opacity:1}15%,100%{transform:translateX(120%);opacity:0}}
 @keyframes tileglow{0%,100%{border-color:var(--line)}6%{border-color:rgba(201,164,92,.7);box-shadow:0 0 30px rgba(201,164,92,.12)}16%{border-color:var(--line);box-shadow:none}}
+/* Ay ışığı salonu: cam kartlar, salon arkadan görünsün */
+body[data-bg="ay"] .tile{background:linear-gradient(180deg,rgba(255,240,210,.05),rgba(0,0,0,.18)),rgba(10,14,30,.64);backdrop-filter:blur(8px) saturate(1.15);-webkit-backdrop-filter:blur(8px) saturate(1.15);border-color:rgba(201,164,92,.22)}
+body[data-bg="ay"] .hub .qrcard{background:rgba(10,14,30,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body[data-bg="ay"] #amb .fog.f1{opacity:.55}
+body[data-bg="ay"] #amb .fog.f2{opacity:.42}
