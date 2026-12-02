@@ -349,3 +349,15 @@ body.ph[data-theme="parsomen"] .ctabar{background:linear-gradient(180deg,transpa
 .ph-paused b{font-family:var(--serif);font-weight:400;font-size:2.4em}
 .ph-paused span{color:#a3a198}
 @media (orientation:landscape) and (max-height:500px){.ph .answers{grid-template-columns:1fr 1fr}.ph .qsmall{display:none}}
+
+/* Small or very short windows (browser pane, small laptop window): let the lobby stack and scroll instead of overlapping */
+@media (max-width:900px),(max-height:560px){
+  body.tv{overflow:auto;height:auto}
+  .tv .stage{height:auto;min-height:100vh}
+  .lobby{grid-template-columns:1fr;gap:3vh;align-items:start}
+  .lobby .qrcard{justify-self:start}
+  .qrcard .qr{width:min(60vw,260px)}
+  .roster{flex-wrap:wrap;gap:1.2em}
+  .roster .go{align-items:flex-start;text-align:left}
+  .tv .topline{flex-wrap:wrap;gap:.8em}
+}
