@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bilgi Yarışması · Hogwarts’a Dönüş</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=EB+Garamond:ital,wght@0,400..600;1,400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body class="ph" data-theme="salon">
+<div class="backdrop"></div>
+<div class="wrap">
+  <header class="bar" id="bar"></header>
+  <div class="banner" id="net" role="status" hidden>Bağlantı koptu, yeniden bağlanıyor…</div>
+  <main id="main"></main>
+  <div class="sr" id="say" aria-live="polite"></div>
+</div>
+<div class="ph-paused" id="paused" hidden><b>Duraklatıldı</b><span>Süre durdu, TV’ye bak</span></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+'use strict';
+const { params, rand, topics, connect, publish, AV, AV_KEYS, avatarSVG, optGlyph, esc, $, store, keepAwake } = HQ;
+const KEY = 'hq-player', PKEY = 'hq-pick';
+const main = $('#main'), bar = $('#bar');
+const TIMED = ['starting', 'intro', 'open', 'reveal', 'board'];
+
+let room = (params.get('oda') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+const theme = params.get('tema'); if (theme) applyTheme(theme);
+
+let me = store.get(KEY);
+if (!me || me.room !== room) me = { room, id: rand(10), name: (me && me.name) || '', av: (me && me.av) || null, joined: false };
+let S = null;              // TV'den gelen son durum
+let editing = false;       // lobide avatar değiştirme
+let pending = false, errMsg = '', claim = null, kicked = false;
+let picks = store.get(PKEY) || {};          // {room, gid, map:{soruNo: şık}}
+if (picks.room !== room) picks = { room, gid: '', map: {} };
+let deadline = 0, client = null, tp = null, online = false, lastStateAt = 0, stale = false;
+let hold = { reveal: 0, final: 0 };         // telefonda sonucu TV’den biraz sonra göster
+let shownView = '', openedAt = 0;
+
+function applyTheme(t) {
+  document.body.dataset.theme = t;
+  document.documentElement.style.colorScheme = t === 'parsomen' ? 'light' : 'dark';
+}
+
+if (!room) renderCode(); else start();
+
+function start() {
+  store.set(KEY, me);
+  tp = topics(room);
+  const url = params.get('broker') || HQ.BROKERS[+params.get('b') || 0] || HQ.BROKERS[0];
+  client = connect(url, { onStatus, onMessage });
+  client.on('connect', () => {
+    client.subscribe([tp.state, tp.to(me.id)], { qos: 1 });
+    if (me.joined) send({ t: 'join', id: me.id, name: me.name, av: me.av });
+    resendAnswer();
+  });
+  render();
+  setTimeout(() => { if (!S) render(); }, 6000);
+  document.addEventListener('pointerdown', keepAwake, { once: true });
+}
+/* Telefon uyanınca ya da ağ geri gelince hemen toparlan */
+function revive() {
+  if (!client) return;
+  if (!client.connected || stale) { client.reconnect(); }
+  else send({ t: 'hello', id: me.id });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revive(); });
+window.addEventListener('pageshow', revive);
+window.addEventListener('online', revive);
+/* TV zamanlı aşamalarda her saniye yayın yapar; 3,5 sn ses gelmezse bağlantı kopmuştur */
+setInterval(() => {
+  if (!S || !TIMED.includes(S.ph) || S.paused) { setStale(false); return; }
+  const st = Date.now() - lastStateAt > 3500;
+  if (st && !stale) { setStale(true); client && client.reconnect(); }
+}, 1000);
+function setStale(v) { if (stale === v) return; stale = v; $('#net').hidden = online && !stale; if (S && S.ph === 'open') tick(); }
+
+function onStatus(s) {
+  online = s === 'online';
+  $('#net').hidden = online && !stale;
+  renderBar();
+}
+function send(m) { if (client) publish(client, tp.players, m, false); }
+function say(t) { const el = $('#say'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 60); }
+
+function resendAnswer() {
+  if (!S || S.ph !== 'open' || !me.joined) return;
+  const ch = picks.map[S.i];
+  if (ch == null || picks.gid !== S.gid || (S.got || []).includes(me.id)) return;
+  send({ t: 'ans', id: me.id, q: S.i, gid: S.gid, ch, ms: picks.ms || S.dur });
+}
+
+function onMessage(topic, m) {
+  if (topic === tp.state) {
+    if (!m) { S = null; render(); return; }
+    if (S && m.boot === S.boot && m.seq < S.seq) return;   // aynı TV açılışından gelen eski mesaj
+    lastStateAt = Date.now(); setStale(false);
+    const prev = S; S = m;
+    if (S.th && !theme) applyTheme(S.th);
+    if (S.gid && picks.gid !== S.gid) { picks = { room, gid: S.gid, map: {} }; store.set(PKEY, picks); }
+    if (S.ph === 'open') deadline = Date.now() + S.rem;
+    $('#paused').hidden = !S.paused;
+    const isIn = S.pl.some((p) => p.id === me.id);
+    if (me.joined && !isIn && S.ph === 'lobby' && !pending && prev && prev.pl.some((p) => p.id === me.id)) { me.joined = false; store.set(KEY, me); }
+    if (me.joined && !isIn && online) send({ t: 'join', id: me.id, name: me.name, av: me.av });
+    resendAnswer();
+    const changed = !prev || prev.ph !== S.ph || prev.i !== S.i || prev.gid !== S.gid;
+    if (changed) onPhase(prev);
+    const wasIn = prev && prev.pl.some((p) => p.id === me.id);
+    if (changed || wasIn !== isIn) render(); else renderLight();
+    return;
+  }
+  if (topic === tp.to(me.id) && m) {
+    pending = false;
+    if (m.t === 'ok') {
+      if (m.name) me.name = m.name;
+      if (m.av) me.av = m.av;
+      me.joined = true; editing = false; errMsg = ''; claim = null; kicked = false; store.set(KEY, me); buzz(20); shownView = ''; render();
+    }
+    if (m.t === 'err') {
+      claim = null;
+      if (m.code === 'name' && m.claim) { claim = { name: me.name, av: m.av }; errMsg = ''; }
+      else errMsg = { av: 'Bu avatarı az önce başkası aldı. Başka birini seç.', name: 'Bu isim alınmış. Biraz değiştirir misin?', full: 'Oda dolu.', bad: 'Bir ad ve avatar seçmelisin.' }[m.code] || 'Katılamadın, tekrar dene.';
+      if (m.code === 'av') me.av = null;
+      shownView = ''; render();
+    }
+    if (m.t === 'kicked') {
+      const old = me.id;
+      me = { room, id: rand(10), name: m.why === 'moved' ? '' : me.name, av: null, joined: false };
+      store.set(KEY, me);
+      kicked = m.why !== 'moved';
+      errMsg = m.why === 'moved' ? 'Yerine başka bir telefondan geçildi.' : '';
+      client.unsubscribe(tp.to(old));
+      client.subscribe(tp.to(me.id), { qos: 1 });
+      shownView = ''; render();
+    }
+  }
+}
+
+function onPhase(prev) {
+  if (S.ph !== 'lobby') editing = false;
+  if (S.ph === 'reveal') {
+    hold.reveal = Date.now() + 900;
+    setTimeout(() => { if (S && S.ph === 'reveal') { render(); const r = S.res && S.res[me.id]; if (r && !S.skip) { buzz(r.c ? [30, 40, 30] : 120); say(r.c ? 'Doğru. Artı ' + r.g + ' puan.' : r.ch < 0 ? 'Süre doldu.' : 'Yanlış. Doğru cevap: ' + S.q.o[S.a]); } } }, 920);
+  }
+  if (S.ph === 'final') { hold.final = Date.now() + 2600; setTimeout(() => { if (S && S.ph === 'final') { render(); buzz([40, 60, 40]); const p = mine(); if (p) say('Yarışma bitti. ' + p.rk + '. oldun.'); } }, 2620); }
+  if (S.ph === 'open') { openedAt = Date.now(); say('Soru ' + (S.i + 1) + '. Şıklar açıldı.'); }
+  if (S.ph === 'board') { const p = mine(); if (p) say(p.rk + '. sıradasın, ' + p.sc + ' puan.'); }
+}
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+/* ---------- çizim ---------- */
+function mine() { return S && S.pl.find((p) => p.id === me.id); }
+
+function renderBar() {
+  const p = mine();
+  if (!p || !me.joined) { bar.innerHTML = '<span class="eyebrow">Hogwarts’a Dönüş</span>' + (room ? '<span class="eyebrow">Oda ' + esc(room) + '</span>' : ''); return; }
+  bar.innerHTML = '<div class="who"><span class="avw">' + avatarSVG(p.av) + '</span><span class="nm">' + esc(p.name) + '</span><span class="netdot' + (online && !stale ? '' : ' off') + '" role="img" aria-label="' + (online && !stale ? 'Bağlı' : 'Bağlantı yok') + '"></span></div><span class="sc"><span class="sr">Puanın </span>' + p.sc + '</span>';
+}
+
+function render() {
+  renderBar();
+  if (!room) return renderCode();
+  if (!S) {
+    shownView = 'wait';
+    main.innerHTML = !online ? '<div class="center"><div class="status">Bağlanıyor…</div></div>'
+      : '<div class="center"><div class="status">Oda aranıyor…</div><p class="sub">TV’deki yarışma ekranı açık olmalı. Kod: <b>' + esc(room) + '</b></p><button class="btn" style="margin-top:18px" id="other">Başka kod gir</button></div>';
+    const o = $('#other'); if (o) o.onclick = () => { location.href = location.pathname; };
+    return;
+  }
+  if (!me.joined || editing) {
+    if (shownView === 'join' && $('#nm') && !claim && !pending) { updateTaken(); return; }   // yazarken formu yeniden kurma
+    return renderJoin();
+  }
+  if (!mine()) { shownView = 'seat'; main.innerHTML = '<div class="center"><div class="status">Yerin hazırlanıyor…</div></div>'; return; }
+  const fn = { lobby: vLobby, starting: vStarting, intro: vIntro, open: vOpen, reveal: vReveal, board: vBoard, final: vFinal }[S.ph];
+  shownView = S.ph;
+  main.innerHTML = fn ? fn() : '';
+  if (S.ph === 'open') tick();
+}
+function renderLight() {
+  renderBar();
+  if (!me.joined || editing) { if ($('#nm')) updateTaken(); return; }
+  if (S.ph === 'open') {
+    const w = $('#waiting'); if (w) w.textContent = waitingText();
+    const st = $('#lockst');
+    if (st && (S.got || []).includes(me.id) && !st.classList.contains('ok')) { st.classList.add('ok'); st.textContent = 'Kilitlendi ✓'; say('Cevabın TV’ye ulaştı.'); }
+    tick();
+  }
+  else if (S.ph === 'lobby') { const r = $('#roster'); if (r) r.innerHTML = rosterHTML(); }
+  else if (S.ph === 'starting') { const n = $('#cnt'); if (n) n.textContent = startTxt(); }
+}
+
+function renderCode() {
+  bar.innerHTML = '<span class="eyebrow">Hogwarts’a Dönüş</span>';
+  main.innerHTML = '<form id="cf" novalidate><div class="eyebrow">Bilgi Yarışması</div><h1>Odaya gir</h1><p class="lede">TV’de yazan dört harfli kodu yaz.</p>' +
+    '<label class="f" for="code">Oda kodu</label><input class="t code" id="code" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">' +
+    '<button type="submit" class="cta" id="go" disabled>Devam</button></form>';
+  const i = $('#code'), b = $('#go');
+  i.addEventListener('input', () => { i.value = i.value.toLocaleUpperCase('en').replace(/[^A-Z]/g, '').slice(0, 4); b.disabled = i.value.length !== 4; });
+  $('#cf').addEventListener('submit', (e) => { e.preventDefault(); if (i.value.length === 4) { const u = new URL(location.href); u.searchParams.set('oda', i.value); location.href = u.toString(); } });
+}
+
+function takenSet() { return new Set((S ? S.pl : []).filter((p) => p.id !== me.id).map((p) => p.av)); }
+function renderJoin() {
+  shownView = 'join';
+  if (claim) {
+    shownView = 'claim';
+    main.innerHTML = '<div class="center"><div class="bigav">' + avatarSVG(claim.av) + '</div><div class="eyebrow">' + esc(claim.name) + ' zaten yarışmada</div><div class="status">Bu sen misin?</div>' +
+      '<p class="sub">Telefonun ya da tarayıcın değiştiyse puanınla kaldığın yerden devam edebilirsin.</p>' +
+      '<button class="cta" id="claimyes">Evet, yerime geç</button><button class="btn" style="margin-top:14px" id="claimno">Hayır, başka bir ad seçeceğim</button></div>';
+    $('#claimyes').onclick = () => { pending = true; send({ t: 'claim', id: me.id, name: claim.name }); $('#claimyes').disabled = true; $('#claimyes').textContent = 'Geçiliyor…'; setTimeout(() => { if (pending) { pending = false; claim = null; errMsg = 'TV’den cevap gelmedi, tekrar dene.'; render(); } }, 7000); };
+    $('#claimno').onclick = () => { claim = null; me.name = ''; render(); };
+    return;
+  }
+  const taken = takenSet();
+  if (me.av && taken.has(me.av)) me.av = null;
+  const late = S.ph !== 'lobby';
+  main.innerHTML = '<form id="jf" novalidate><div class="eyebrow" id="jeb">Bilgi Yarışması' + (late ? ' · yarışma sürüyor' : '') + '</div><h1>' + (editing ? 'Avatarını değiştir' : kicked ? 'Listeden çıkarıldın' : 'Kim olarak katılıyorsun?') + '</h1>' +
+    (kicked ? '<p class="lede">İstersen yeniden katılabilirsin.</p>' : '') +
+    '<label class="f" for="nm">Adın</label><input class="t" id="nm" name="nm" maxlength="16" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Örn. Ezgi" value="' + esc(me.name) + '"' + '>' +
+    '<div class="f" id="avl">Avatarın</div><div class="avgrid" role="radiogroup" aria-labelledby="avl">' +
+    AV_KEYS.map((k) => '<button type="button" role="radio" class="avbtn" data-av="' + k + '" aria-checked="' + (me.av === k) + '"' + (taken.has(k) ? ' disabled aria-label="' + AV[k].n + ', başkası seçti"' : ' aria-label="' + AV[k].n + '"') + '><span class="avw">' + avatarSVG(k) + '</span><span class="l" aria-hidden="true">' + AV[k].n + '</span></button>').join('') +
+    '</div><p class="err" id="err" role="alert">' + esc(errMsg) + '</p>' +
+    '<div class="ctabar"><button type="submit" class="cta" id="join"></button>' +
+    (editing ? '<button type="button" class="btn ghost" id="cancel">Vazgeç</button>' : '') + '</div></form>';
+  const nm = $('#nm');
+  nm.addEventListener('input', () => { me.name = nm.value; validate(); });
+  main.querySelectorAll('.avbtn').forEach((b) => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    me.av = b.dataset.av;
+    main.querySelectorAll('.avbtn').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    nm.blur();
+    validate();
+  }));
+  $('#jf').addEventListener('submit', (e) => { e.preventDefault(); if (document.activeElement === nm && !me.av) { nm.blur(); return; } join(); });
+  const c = $('#cancel'); if (c) c.onclick = () => { editing = false; shownView = ''; render(); };
+  validate();
+}
+function updateTaken() {
+  const taken = takenSet();
+  main.querySelectorAll('.avbtn').forEach((b) => {
+    const t = taken.has(b.dataset.av);
+    if (b.disabled !== t) { b.disabled = t; b.setAttribute('aria-label', AV[b.dataset.av].n + (t ? ', başkası seçti' : '')); }
+    if (t && me.av === b.dataset.av) { me.av = null; b.setAttribute('aria-checked', 'false'); errMsg = 'Bu avatarı az önce başkası aldı.'; const e = $('#err'); if (e) e.textContent = errMsg; }
+  });
+  const ey = $('#jeb'); if (ey && S) ey.textContent = 'Bilgi Yarışması' + (S.ph !== 'lobby' ? ' · yarışma sürüyor' : '');
+  validate();
+}
+function validate() {
+  const b = $('#join'); if (!b) return;
+  const hasN = !!(me.name || '').trim();
+  b.disabled = pending || !hasN || !me.av;
+  b.textContent = pending ? 'Katılıyor…' : editing ? 'Kaydet' : !hasN && !me.av ? 'Adını yaz, avatar seç' : !hasN ? 'Adını yaz' : !me.av ? 'Bir avatar seç' : 'Katıl';
+}
+function join() {
+  me.name = (me.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+  if (!me.name || !me.av || pending) return;
+  pending = true; errMsg = ''; store.set(KEY, me);
+  send({ t: 'join', id: me.id, name: me.name, av: me.av });
+  keepAwake();
+  validate();
+  setTimeout(() => { if (pending) { pending = false; errMsg = 'TV’den cevap gelmedi. Bağlantını kontrol edip tekrar dene.'; shownView = ''; render(); } }, 7000);
+}
+
+function rosterHTML() { return S.pl.map((p) => '<span role="img" aria-label="' + esc(p.name) + '">' + avatarSVG(p.av) + '</span>').join(''); }
+function vLobby() {
+  const p = mine();
+  return '<div class="center"><div class="bigav">' + avatarSVG(p.av) + '</div><div class="eyebrow">Hazırsın</div><div class="status">' + esc(p.name) + '</div>' +
+    '<p class="sub">Yarışma TV’de başlayacak. Sorular TV’de, şıklar bu ekranda görünecek.</p>' +
+    '<div class="mini-roster" id="roster" aria-label="Gelenler">' + rosterHTML() + '</div>' +
+    '<button class="btn" style="margin-top:26px" id="edit">Avatarı değiştir</button>' +
+    '<p class="foot" style="margin-top:22px">Bu sayfayı açık tut. Ekran kararırsa açınca kaldığın yerden devam eder.</p></div>';
+}
+function startTxt() { const s = Math.ceil(S.rem / 1000); return s >= 4 ? 'Hazır mısın?' : String(Math.max(1, s)); }
+function vStarting() {
+  return '<div class="center"><div class="eyebrow">Yarışma başlıyor</div><div class="place" id="cnt">' + startTxt() + '</div><p class="sub">Gözün TV’de olsun.</p></div>';
+}
+function qmeta(right) { return '<div class="qmeta"><span>' + (S.i === S.n - 1 ? 'Son soru' : 'Soru ' + (S.i + 1) + ' / ' + S.n) + '</span><span id="secs" aria-hidden="true">' + (right || '') + '</span></div>'; }
+function vIntro() {
+  return '<div>' + qmeta('Şıklar geliyor') + '<div class="tbar" aria-hidden="true"><i style="transform:scaleX(1)"></i></div>' +
+    '<p class="qsmall">' + esc(S.q.t) + '</p><p class="sub" style="text-align:center;margin:24px auto 0">Soruyu TV’den oku. Şıklar birazdan burada.</p></div>';
+}
+function waitingText() { const got = (S.got || []).length; return got + ' / ' + S.pl.length + ' kişi cevap verdi'; }
+function vOpen() {
+  const p = picks.map[S.i];
+  const confirmed = (S.got || []).includes(me.id);
+  const head = qmeta() + '<div class="tbar" id="tbar" aria-hidden="true"><i></i></div>';
+  if (p != null || confirmed) {
+    const i = p != null ? p : -1;
+    return '<div>' + head + (i >= 0
+      ? '<div class="lockcard c' + i + '"><span class="sr">Seçimin: </span>' + optGlyph(i) + '<span>' + esc(S.q.o[i]) + '</span></div>'
+      : '<div class="lockcard none"><span>Cevabın alındı</span></div>') +
+      '<p class="lockst' + (confirmed ? ' ok' : '') + '" id="lockst">' + (confirmed ? 'Kilitlendi ✓' : 'Gönderiliyor…') + '</p>' +
+      '<p class="foot" id="waiting">' + waitingText() + '</p></div>';
+  }
+  return '<div>' + head + '<p class="qsmall">' + esc(S.q.t) + '</p>' +
+    '<div class="answers" id="answers">' + S.q.o.map((o, i) =>
+      '<button class="ans c' + i + '" data-ch="' + i + '">' + optGlyph(i) + '<span>' + esc(o) + '</span></button>').join('') + '</div>' +
+    '<p class="foot" id="waiting">' + waitingText() + '</p></div>';
+}
+main.addEventListener('click', (e) => {
+  const b = e.target.closest('.ans');
+  if (b && S && S.ph === 'open' && picks.map[S.i] == null && !S.paused) {
+    if (Date.now() - openedAt < 350) return;          // şıklar belirdiği anda kazara dokunmayı sayma
+    const ch = +b.dataset.ch;
+    const left = Math.max(0, deadline - Date.now());
+    if (left <= 0) return;
+    const ms = Math.round(Math.max(0, (S.dur || 20000) - left));
+    picks.map[S.i] = ch; picks.gid = S.gid; picks.ms = ms; store.set(PKEY, picks);
+    buzz(15); keepAwake();
+    send({ t: 'ans', id: me.id, q: S.i, gid: S.gid, ch, ms });
+    render();
+    say('Seçimin: ' + S.q.o[ch] + '. Gönderiliyor.');
+  }
+  if (e.target.closest('#edit')) { editing = true; shownView = ''; render(); }
+});
+function tick() {
+  if (!S || S.ph !== 'open') return;
+  const left = S.paused ? S.rem : Math.max(0, deadline - Date.now());
+  const tb = $('#tbar'), sc = $('#secs');
+  if (tb) { tb.firstChild.style.transform = 'scaleX(' + (left / (S.dur || 20000)) + ')'; tb.classList.toggle('low', left < 5000); }
+  if (sc) sc.textContent = S.paused ? 'Duraklatıldı' : stale ? 'Bağlanıyor…' : Math.ceil(left / 1000) + ' sn';
+  if (left <= 0 && picks.map[S.i] == null) { const a = $('#answers'); if (a && !a.classList.contains('locked')) { a.classList.add('locked'); a.querySelectorAll('button').forEach((x) => x.disabled = true); const w = $('#waiting'); if (w) w.textContent = 'Süre doldu'; } }
+}
+setInterval(tick, 200);
+
+function rankLine(withRank) {
+  const p = mine(); if (!p) return '';
+  const above = S.pl.filter((x) => x.sc > p.sc).sort((a, b) => a.sc - b.sc)[0];
+  const gap = above ? '<div class="foot">Önündekiyle arandaki fark: ' + (above.sc - p.sc) + ' puan</div>' : (p.rk === 1 && S.pl.length > 1 ? '<div class="foot">Zirvedesin</div>' : '');
+  return '<div class="rankline">' + (withRank ? '<b class="num">' + p.rk + '.</b> sıradasın · ' + p.sc + ' puan' : '') + gap + '</div>';
+}
+function vReveal() {
+  if (Date.now() < hold.reveal) return '<div class="center"><div class="eyebrow">Süre bitti</div><div class="status">Cevap TV’de…</div></div>';
+  const r = S.res && S.res[me.id];
+  const right = S.q.o[S.a];
+  let v;
+  if (S.skip) v = '<div class="verdict none"><div class="eyebrow">Bu soru sayılmadı</div><div class="big">Puansız geçildi</div></div>';
+  else if (!r) v = '<div class="verdict none"><div class="big">Bu soruda yoktun</div><p class="sub">Sıradakine hazır ol.</p></div>';
+  else if (r.c) v = '<div class="verdict ok"><div class="eyebrow">Doğru</div><div class="big">' + pick(['Harika!', 'Kusursuz!', 'Tam isabet!', 'Bravo!']) + '</div><div class="pts">+' + r.g + '</div>' + (r.st >= 3 ? '<p class="sub">' + r.st + ' soru üst üste doğru</p>' : '') + '</div>';
+  else if (r.ch < 0) v = '<div class="verdict no"><div class="eyebrow">Süre doldu</div><div class="big">Yetişemedin</div><p class="sub">Doğru cevap: <b>' + esc(right) + '</b></p></div>';
+  else v = '<div class="verdict no"><div class="eyebrow">Yanlış</div><div class="big">Olmadı</div><p class="sub">Doğru cevap: <b>' + esc(right) + '</b></p></div>';
+  return '<div>' + v + rankLine(true) + '</div>';
+}
+function pick(a) { return a[(S.i * 7 + me.id.charCodeAt(0)) % a.length]; }
+function vBoard() {
+  const p = mine();
+  return '<div class="center"><div class="eyebrow">Sıralama</div><div class="place">' + p.rk + '.</div><div class="status"><span class="num">' + p.sc + '</span> puan</div>' + rankLine(false) + '<p class="sub" style="margin-top:18px">Sıradaki soru geliyor.</p></div>';
+}
+function vFinal() {
+  if (Date.now() < hold.final) return '<div class="center"><div class="eyebrow">Yarışma bitti</div><div class="status">Kürsüye bak!</div><p class="sub">Sonuçlar TV’de açılıyor.</p></div>';
+  const p = mine();
+  const champs = S.pl.filter((x) => x.rk === 1).length;
+  const title = p.rk === 1 ? (champs > 1 ? 'Zirveyi paylaştın!' : 'Yılın Öğrencisi sensin!') : p.rk === 2 ? 'Az kalsın!' : p.rk === 3 ? 'Kürsüdesin!' : 'Bu sefer olmadı, rövanş?';
+  return '<div class="center"><div class="eyebrow">Yarışma bitti</div><div class="place">' + p.rk + '.</div><div class="status">' + title + '</div><p class="sub"><span class="num">' + p.sc + '</span> puanla bitirdin.</p></div>';
+}
+})();
+</script>
+</body>
+</html>
