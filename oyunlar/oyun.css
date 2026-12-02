@@ -387,3 +387,7 @@ body[data-bg="ay"] .tile{background:linear-gradient(180deg,rgba(255,240,210,.05)
 body[data-bg="ay"] .hub .qrcard{background:rgba(10,14,30,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 body[data-bg="ay"] #amb .fog.f1{opacity:.55}
 body[data-bg="ay"] #amb .fog.f2{opacity:.42}
+/* Okunabilirlik: TV mesafesinde küçük etiketler en az ~16 yay dakikası */
+body.hub .eyebrow{font-size:.9em;color:#bdb6a6}
+/* Hareket azaltma tercihi olanlar için sabit ekran */
+@media (prefers-reduced-motion:reduce){#amb *,#amb .bgimg,.bk,.tile::after,.hcell.bump,.cdl,.cdl b{animation:none!important}.fly{display:none}}
