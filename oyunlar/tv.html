@@ -12,7 +12,9 @@
 </head>
 <body class="tv hub" data-theme="salon">
 <div class="backdrop" aria-hidden="true"></div>
+<div id="amb" aria-hidden="true"></div>
 <div id="fx" aria-hidden="true"></div>
+<div id="toast" aria-live="polite"></div>
 <div class="stage"><div id="screen" class="screen"></div></div>
 <div class="controls" id="controls"></div>
 <div class="conn" id="conn"><i></i><span>Bağlanıyor…</span></div>
@@ -92,7 +94,8 @@ function tone(f, t0, d, v, type) {
   o.connect(g).connect(AC.destination); o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + d + 0.05);
 }
 const SFX = {
-  join() { tone(784, 0, .25, .07); tone(1175, .07, .35, .05); },
+  join() { [[1318, .05, 2.2], [1976, .025, 1.6], [2637, .012, 1.1], [3951, .006, .7]].forEach(([f, v, d]) => tone(f, 0, d, v)); [[1568, .04, 2], [2349, .018, 1.4]].forEach(([f, v, d]) => tone(f, .32, d, v)); },
+  bump() { tone(880, 0, .5, .04); tone(1320, .08, .7, .03); },
   reveal() { [392, 587, 784, 1175].forEach((f, i) => tone(f, i * .12, 1.3, .06)); },
   low() { tone(220, 0, 1.6, .08, 'triangle'); tone(330, .1, 1.4, .05); },
   tick() { tone(1400, 0, .05, .04, 'triangle'); },
@@ -200,7 +203,7 @@ function onJoin(id, m) {
   else {
     if (plist().length >= 12) return;
     G.players[id] = { id, name, av, house: null, at: Date.now() };
-    SFX.join();
+    SFX.join(); arrivals[id] = 1; showToast(av, name);
   }
   push(); render();
   if (G.de.roles[id]) priv(id);
@@ -464,12 +467,12 @@ function vHub() {
   }).join('');
   const houses = sorted ? '<div class="hstrip">' + HK.map((k) => {
     const mem = ps.filter((p) => p.house === k);
-    return '<div class="hcell' + (mem.length ? '' : ' off') + '" style="--hc:' + HOUSES[k].c + ';--hm:' + HOUSES[k].m + '">' + crest(k, 'sm') +
+    return '<div class="hcell' + (mem.length ? '' : ' off') + '" data-h="' + k + '" style="--hc:' + HOUSES[k].c + ';--hm:' + HOUSES[k].m + '">' + crest(k, 'sm') +
       '<div class="hn"><b>' + HOUSES[k].n + '</b><span class="mem">' + (mem.length ? mem.map((p) => '<span class="mav" title="' + esc(p.name) + '">' + avatar(p.av) + '</span>').join('') + (s[k] === 1 ? '<em>×2</em>' : '') : 'Bu yıl boş') + '</span></div>' +
-      '<div class="hp num">' + (mem.length ? t[k] : '') + '</div></div>';
+      '<div class="hp num" data-v="' + t[k] + '">' + (mem.length ? (shownPts[k] != null ? shownPts[k] : t[k]) : '') + '</div></div>';
   }).join('') + '</div>'
     : '<div class="hstrip pre"><div class="pre-count"><span class="eyebrow">Katılanlar</span><b class="num">' + ps.length + '</b></div><div class="seats">' +
-      ps.map((p) => '<div class="seat"><div class="avw">' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') +
+      ps.map((p) => '<div class="seat" data-pid="' + p.id + '"><div class="avw"' + (arrivals[p.id] ? ' style="opacity:0"' : '') + '>' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') +
       Array.from({ length: Math.max(0, 6 - ps.length) }, () => '<div class="seat empty"><div class="ph"></div><div class="nm"></div></div>').join('') +
       '</div><div class="pre-note">' + (ps.length ? 'Binalar Seçmen Şapka töreninde belli olacak' : 'QR’ı okutan herkes burada belirir') + '</div></div>';
   return '<div class="hub-wrap">' +
@@ -661,6 +664,93 @@ function vQuiz() {
   return '<div class="cer"><span class="eyebrow">Bilgi Yarışması</span><h2 class="serif">Yarışma <em>açılıyor</em>…</h2><p class="lede">Telefonlar kendiliğinden yarışmaya geçer.</p></div>';
 }
 
+/* ---------- ana ekran canlılığı ---------- */
+const arrivals = {};
+const shownPts = {};
+let ambOn = false;
+function renderAmb() {
+  const on = G.view === 'hub';
+  if (on === ambOn) return; ambOn = on;
+  const amb = $('#amb');
+  if (!on) { amb.innerHTML = ''; return; }
+  let c = '';
+  const R = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 16; i++) {
+    const z = R(.45, 1.15);
+    c += '<i class="cdl" style="left:' + R(2, 97).toFixed(1) + '%;top:' + R(2, 22).toFixed(1) + '%;font-size:' + (z * 1.25).toFixed(2) + 'vmin;opacity:' + (.35 + z * .5).toFixed(2) + ';filter:blur(' + ((1.15 - z) * 1.6).toFixed(1) + 'px);animation-duration:' + R(9, 17).toFixed(1) + 's;animation-delay:-' + R(0, 15).toFixed(1) + 's"><b style="animation-duration:' + R(1.6, 2.8).toFixed(2) + 's;animation-delay:-' + R(0, 2).toFixed(2) + 's"></b></i>';
+  }
+  amb.innerHTML = '<div class="castle"></div><div class="fog f1"></div><div class="fog f2"></div><div class="glow"></div>' + c;
+}
+function showToast(av, name) {
+  const t = $('#toast');
+  const n = (HQ.AV[av] || {}).n || '';
+  t.innerHTML = '<div class="tst"><span class="avw">' + avatar(av) + '</span><span class="tx"><span><b>' + esc(name) + '</b> salona girdi</span><em>' + esc(n) + '</em></span></div>';
+  clearTimeout(showToast.t); showToast.t = setTimeout(() => { t.innerHTML = ''; }, 4200);
+}
+function afterHub() {
+  /* yeni gelenler QR'dan koltuğuna uçar */
+  Object.keys(arrivals).forEach((id) => {
+    if (arrivals[id] === 2) return;
+    const seat = screen.querySelector('.seat[data-pid="' + id + '"] .avw');
+    const qr = screen.querySelector('.qrcard .qr');
+    if (!seat || !qr) return;
+    arrivals[id] = 2;
+    const a = qr.getBoundingClientRect(), b = seat.getBoundingClientRect();
+    const fly = document.createElement('div'); fly.className = 'fly';
+    fly.innerHTML = seat.innerHTML;
+    fly.style.cssText = 'left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px';
+    document.body.appendChild(fly);
+    seat.style.opacity = '0';
+    const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+    const lift = -Math.max(160, Math.abs(dx) * .22);
+    const kf = [];
+    for (let i = 0; i <= 30; i++) {
+      const t = i / 30, e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const x = dx * (1 - e), y = dy * (1 - e) + lift * 4 * e * (1 - e);
+      kf.push({ transform: 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (2.6 - 1.6 * e).toFixed(3) + ')', offset: t });
+    }
+    const an = fly.animate(kf, { duration: 1700, fill: 'forwards' });
+    const trail = setInterval(() => {
+      const r = fly.getBoundingClientRect();
+      for (let j = 0; j < 3; j++) {
+        const sp = document.createElement('i'); sp.className = 'spk';
+        sp.style.left = (r.left + r.width / 2 + (Math.random() - .5) * r.width * .7) + 'px';
+        sp.style.top = (r.top + r.height / 2 + (Math.random() - .5) * r.height * .7) + 'px';
+        sp.style.setProperty('--dx', ((Math.random() - .5) * 40).toFixed(0) + 'px');
+        document.body.appendChild(sp); setTimeout(() => sp.remove(), 1400);
+      }
+    }, 36);
+    an.onfinish = () => {
+      clearInterval(trail); fly.remove(); delete arrivals[id];
+      const sv = screen.querySelector('.seat[data-pid="' + id + '"] .avw');
+      if (sv) { sv.style.opacity = ''; sv.classList.remove('landed'); void sv.offsetWidth; sv.classList.add('landed'); }
+    };
+  });
+  /* puan değişince sayarak yükselir, arma parlar */
+  screen.querySelectorAll('.hcell[data-h]').forEach((cell) => {
+    const k = cell.dataset.h, el = cell.querySelector('.hp');
+    if (!el || cell.classList.contains('off')) return;
+    const to = +el.dataset.v, from = shownPts[k] != null ? shownPts[k] : to;
+    if (from === to) { shownPts[k] = to; el.textContent = to; return; }
+    cell.classList.add('bump'); SFX.bump();
+    const t0 = performance.now(), dur = 1600;
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      const v = Math.round(from + (to - from) * e);
+      const live = screen.querySelector('.hcell[data-h="' + k + '"] .hp');
+      if (live) live.textContent = v;
+      shownPts[k] = p < 1 ? v : to;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+/* ekran boş kalınca kartlar sırayla ışıldar */
+let idleHub;
+function hubActive() { document.body.classList.remove('dreaming'); clearTimeout(idleHub); idleHub = setTimeout(() => document.body.classList.add('dreaming'), (+params.get('ruya') || 25) * 1000); }
+['mousemove', 'keydown', 'pointerdown'].forEach((ev) => document.addEventListener(ev, hubActive));
+hubActive();
+
 /* ---------- çizim ---------- */
 let lastView = '';
 function render() {
@@ -668,6 +758,8 @@ function render() {
   const fn = { hub: vHub, sort: vSort, kbb: vKbb, potion: vPotion, de: vDe, cup: vCup, quiz: vQuiz }[G.view] || vHub;
   screen.innerHTML = fn();
   renderFx();
+  renderAmb();
+  if (G.view === 'hub') afterHub();
   if (lastView !== G.view) { screen.style.animation = 'none'; void screen.offsetWidth; screen.style.animation = ''; lastView = G.view; }
   renderControls();
 }
