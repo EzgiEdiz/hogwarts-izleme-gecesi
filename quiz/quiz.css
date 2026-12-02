@@ -362,3 +362,14 @@ body.ph[data-theme="parsomen"] .ctabar{background:linear-gradient(180deg,transpa
   .tv .topline{flex-wrap:wrap;gap:.8em}
 }
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+
+/* Zorluk seviyesi ve seyrek sıralama */
+.board h2{margin-bottom:.15em}
+.board-sub{text-align:center;color:var(--mute);margin:0 0 1.6em;font-size:1.05em}
+.qslot.lvl{display:flex;flex-direction:column;align-items:flex-end;gap:.2em;text-align:right}
+.qslot.lvl b{font-family:var(--serif);font-weight:500;font-size:2em;line-height:1;color:var(--ink)}
+.qslot.lvl span{font-size:.95em;color:var(--mute);letter-spacing:.04em}
+.qslot.lvl.lv3 b,.qslot.lvl.lv4 b{color:var(--accent)}
+.ph .lvline{text-align:center;margin:10px 0 0;color:var(--mute);font-size:14px;letter-spacing:.03em}
+.ph .lvline b{color:var(--ink);font-weight:600}
+.ph .lvline.lv3 b,.ph .lvline.lv4 b{color:var(--accent)}

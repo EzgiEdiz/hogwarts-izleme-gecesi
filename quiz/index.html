@@ -287,7 +287,8 @@ function vStarting() {
 }
 function qmeta(right) { return '<div class="qmeta"><span>' + (S.i === S.n - 1 ? 'Son soru' : 'Soru ' + (S.i + 1) + ' / ' + S.n) + '</span><span id="secs" aria-hidden="true">' + (right || '') + '</span></div>'; }
 function vIntro() {
-  return '<div>' + qmeta('Şıklar geliyor') + '<div class="tbar" aria-hidden="true"><i style="transform:scaleX(1)"></i></div>' +
+  const lv = S.q.ln ? '<p class="lvline lv' + S.q.d + '"><b>' + esc(S.q.ln) + '</b>' + (S.q.x > 1 ? ' · ' + String(S.q.x).replace('.', ',') + '× puan' : '') + '</p>' : '';
+  return '<div>' + qmeta('Şıklar geliyor') + lv + '<div class="tbar" aria-hidden="true"><i style="transform:scaleX(1)"></i></div>' +
     '<p class="qsmall">' + esc(S.q.t) + '</p><p class="sub" style="text-align:center;margin:24px auto 0">Soruyu TV’den oku. Şıklar birazdan burada.</p></div>';
 }
 function waitingText() { const got = (S.got || []).length; return got + ' / ' + S.pl.length + ' kişi cevap verdi'; }

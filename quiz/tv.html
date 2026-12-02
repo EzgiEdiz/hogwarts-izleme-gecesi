@@ -200,13 +200,26 @@ function setPhase(ph, dur, shown) {
 }
 
 function unusedIdx() { return QS.map((_, i) => i).filter((i) => !G.used.includes(i)); }
+/* Sorular zorluğa göre: ısınma → orta → zor → uzman. Her seviyeden payına düşen kadar, seviye içinde rastgele. */
+const LEVELS = { 1: { n: 'Isınma', x: 1 }, 2: { n: 'Orta', x: 1.5 }, 3: { n: 'Zor', x: 2 }, 4: { n: 'Uzman', x: 2.5 } };
+const SHARE = { 1: 0.2, 2: 0.3, 3: 0.27, 4: 0.23 };
+function lvl(i) { return (QS[i] && QS[i].d) || 2; }
 function pickOrder() {
-  const unused = unusedIdx();
-  if (unused.length >= 5) return (G.used.length ? shuffle(unused) : unused).slice(0, G.total);
-  G.used = [];
-  return shuffle(QS.map((_, i) => i)).slice(0, G.total);
+  let pool = unusedIdx();
+  if (pool.length < G.total) { G.used = []; pool = QS.map((_, i) => i); }
+  const by = { 1: [], 2: [], 3: [], 4: [] };
+  shuffle(pool).forEach((i) => by[lvl(i)].push(i));
+  const want = {}; let left = G.total;
+  [4, 3, 2].forEach((d) => { want[d] = Math.round(G.total * SHARE[d]); left -= want[d]; });
+  want[1] = left;
+  const out = [];
+  [1, 2, 3, 4].forEach((d) => { out.push(...by[d].splice(0, want[d])); });
+  // bir seviyede yetmezse komşu seviyelerden tamamla
+  const rest = [1, 2, 3, 4].flatMap((d) => by[d]);
+  while (out.length < G.total && rest.length) out.push(rest.shift());
+  return out.sort((a, b) => lvl(a) - lvl(b));
 }
-function nextRoundSize() { const u = unusedIdx().length; return u >= 5 ? Math.min(G.total, u) : G.total; }
+function nextRoundSize() { return G.total; }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 function startGame() {
@@ -217,11 +230,12 @@ function startGame() {
   G.qi = -1;
   G.autoAt = 0;
   Object.values(G.players).forEach((p) => { p.score = 0; p.streak = 0; p.tms = 0; p.away = 0; });
-  G.prevRank = {};
+  G.prevRank = {}; G.boardScore = {};
   SFX.start();
   setPhase('starting', TIMES.starting);
 }
 function nextQuestion() {
+  if (G.ph === 'board') snapBoard();
   G.qi++;
   G.answers = {};
   G.res = null;
@@ -231,17 +245,17 @@ function openQuestion() { SFX.open(); setPhase('open', G.limit + GRACE, G.limit)
 function q() {
   const Q = QS[G.order[G.qi]];
   const perm = (G.perm && G.perm[G.qi]) || [0, 1, 2, 3];
-  return { q: Q.q, f: Q.f, o: perm.map((k) => Q.o[k]), a: perm.indexOf(Q.a) };
+  const L = LEVELS[Q.d || 2];
+  return { q: Q.q, f: Q.f, o: perm.map((k) => Q.o[k]), a: perm.indexOf(Q.a), d: Q.d || 2, ln: L.n, x: L.x };
 }
 
 function reveal(skip) {
   const Q = q();
-  G.prevRank = rankMap();
   const res = {};
   Object.values(G.players).forEach((p) => {
     const a = G.answers[p.id];
     const c = !skip && !!a && a.ch === Q.a;
-    const g = c ? points(a.ms, G.limit) : 0;
+    const g = c ? Math.round(points(a.ms, G.limit) * Q.x) : 0;
     p.score += g;
     if (c) p.tms = (p.tms || 0) + a.ms;
     if (!skip) p.streak = c ? (p.streak || 0) + 1 : 0;
@@ -255,8 +269,10 @@ function reveal(skip) {
 }
 function afterReveal() {
   if (G.qi >= G.order.length - 1) { G.prevRank = {}; saveResult(); SFX.final(); setPhase('final', 0); return; }
-  const n = G.order.length, long = G.qi === Math.floor(n / 2) - 1 || G.qi === n - 2;
-  setPhase('board', long ? TIMES.boardLong : TIMES.board);
+  // Sıralama her soruda değil: her 5 soruda bir ve son sorudan önce
+  const n = G.order.length, k = G.qi + 1;
+  if (k % 5 === 0 || G.qi === n - 2) return setPhase('board', G.qi === n - 2 ? TIMES.boardLong : TIMES.board);
+  nextQuestion();
 }
 function endNow() {
   if (G.ph === 'lobby' || G.ph === 'final') return;
@@ -346,7 +362,7 @@ function pushState() {
     expected: G.expected
   };
   if (G.ph === 'lobby' && G.autoAt) s.auto = Math.max(0, G.autoAt - Date.now());
-  if (showQ && Q) s.q = { t: Q.q, o: Q.o };
+  if (showQ && Q) s.q = { t: Q.q, o: Q.o, d: Q.d, ln: Q.ln, x: Q.x };
   if (G.ph === 'open') s.got = Object.keys(G.answers);
   if ((G.ph === 'reveal' || G.ph === 'board') && G.res) { s.res = G.res; if (Q) s.a = Q.a; s.skip = G.skipped ? 1 : 0; }
   if (G.ph === 'final' && G.res) s.res = G.res;
@@ -394,7 +410,7 @@ function viewLobby() {
     '<div class="lobby"><div>' +
       '<div class="eyebrow">İlk bölümden önce küçük bir sınav</div>' +
       '<h1>Kim gerçekten<br><em>Hogwarts’lı?</em></h1>' +
-      '<p class="lede">' + size + ' soru, her biri için ' + (G.limit / 1000) + ' saniye. Hızlı ve doğru cevap daha çok puan getirir.' + fresh + '</p>' +
+      '<p class="lede">' + size + ' soru, her biri için ' + (G.limit / 1000) + ' saniye. Sorular giderek zorlaşır. Zor sorular ve hızlı cevaplar daha çok puan getirir.' + fresh + '</p>' +
       '<ol class="steps"><li>Telefonunun kamerasıyla kodu okut</li><li>Avatarını ve adını seç</li><li>Herkes gelince yarışma başlıyor</li></ol>' +
     '</div>' +
     '<div class="qrcard"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>' +
@@ -436,8 +452,11 @@ function qhead(right) {
   return '<div><div class="qhead"><div class="qnum"><span class="eyebrow' + (tag !== 'Soru' ? ' hot' : '') + '">' + tag + '</span><b class="num">' + (G.qi + 1) + '</b><span class="of num">/ ' + n + '</span></div>' + (right || '') + '</div><div class="progress">' + bars + '</div></div>';
 }
 
+function levelChip(Q) {
+  return '<div class="qslot lvl lv' + Q.d + '"><b>' + Q.ln + '</b><span>' + (Q.x > 1 ? String(Q.x).replace('.', ',') + '× puan' : 'normal puan') + '</span></div>';
+}
 function viewIntro() {
-  return qhead('<div class="qslot"></div>') + '<div class="qtext"><h2>' + esc(q().q) + '</h2><div class="intro-bar"><i style="animation-duration:' + TIMES.intro + 'ms"></i></div></div>' + optsHTML(false, true);
+  return qhead(levelChip(q())) + '<div class="qtext"><h2>' + esc(q().q) + '</h2><div class="intro-bar"><i style="animation-duration:' + TIMES.intro + 'ms"></i></div></div>' + optsHTML(false, true);
 }
 
 function answeredHTML() {
@@ -473,17 +492,22 @@ function viewReveal() {
   return qhead(stat) +
     '<div class="qtext"><h2>' + esc(Q.q) + '</h2>' + (Q.f ? '<p class="fact">' + esc(Q.f) + '</p>' : '') + '</div>' + optsHTML(true);
 }
+/* Sıralamada hareket ve kazanç, bir önceki sıralama ekranından bu yana */
+function snapBoard() {
+  G.prevRank = rankMap();
+  G.boardScore = {}; Object.values(G.players).forEach((p) => { G.boardScore[p.id] = p.score; });
+}
 function viewBoard() {
   const list = sortedPlayers();
   const ranks = rankMap();
-  return qhead('<div class="qslot"></div>') + '<div class="board"><h2>Sıralama</h2><div class="rows" id="rows">' + list.map((p) => {
+  return qhead('<div class="qslot"></div>') + '<div class="board"><h2>Sıralama</h2><p class="board-sub">' + (G.qi + 1) + '. sorudan sonra' + (Object.keys(G.prevRank).length ? ' · oklar son sıralamadan bu yana' : '') + '</p><div class="rows" id="rows">' + list.map((p) => {
     const r = G.res && G.res[p.id];
     const prev = G.prevRank[p.id];
-    const mv = G.qi > 0 && prev && prev !== ranks[p.id] ? (prev > ranks[p.id] ? '<span class="mv">▲ ' + (prev - ranks[p.id]) + '</span>' : '<span class="mv dn">▼ ' + (ranks[p.id] - prev) + '</span>') : '';
+    const mv = prev && prev !== ranks[p.id] ? (prev > ranks[p.id] ? '<span class="mv">▲ ' + (prev - ranks[p.id]) + '</span>' : '<span class="mv dn">▼ ' + (ranks[p.id] - prev) + '</span>') : '';
     const streak = r && r.st >= 3 ? '<span class="streak">' + r.st + ' üst üste</span>' : '';
-    const from = p.score - (r ? r.g : 0);
+    const from = (G.boardScore && G.boardScore[p.id]) || 0, gain = p.score - from;
     return '<div class="row' + (p.away >= 2 ? ' away' : '') + '" data-id="' + p.id + '"><span class="rk num">' + ranks[p.id] + '</span><span>' + avatarSVG(p.av) + '</span><span class="nm">' + esc(p.name) + mv + streak + '</span>' +
-      '<span class="gain num' + (r && r.g ? ' pos' : '') + '">' + (r ? (r.g ? '+' + r.g : (r.ch < 0 ? 'cevap yok' : '+0')) : '') + '</span><span class="sc num" data-to="' + p.score + '">' + from + '</span></div>';
+      '<span class="gain num' + (gain ? ' pos' : '') + '">+' + gain + '</span><span class="sc num" data-to="' + p.score + '">' + from + '</span></div>';
   }).join('') + '</div></div>';
 }
 function viewFinal() {
@@ -506,7 +530,7 @@ function afterRender(first) {
     const gap = parseFloat(getComputedStyle(rows).rowGap) || 0;
     const h = els[0] ? els[0].getBoundingClientRect().height + gap : 0;
     const prevScore = (el) => +el.querySelector('.sc').textContent;
-    const oldOrder = G.qi > 0 ? els.slice().sort((a, b) => (prev[a.dataset.id] || 99) - (prev[b.dataset.id] || 99) || prevScore(b) - prevScore(a)) : els;
+    const oldOrder = Object.keys(prev).length ? els.slice().sort((a, b) => (prev[a.dataset.id] || 99) - (prev[b.dataset.id] || 99) || prevScore(b) - prevScore(a)) : els;
     els.forEach((el, i) => { const from = oldOrder.indexOf(el); el.style.transition = 'none'; el.style.transform = 'translateY(' + ((from - i) * h) + 'px)'; });
     const t0 = performance.now() + 350, D = 900;
     const step = (t) => {
