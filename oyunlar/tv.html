@@ -442,12 +442,12 @@ function topline(title, sub) {
 }
 
 const TILES = [
-  { k: 'sort', t: '11:00', n: 'Seçmen Şapka', d: 'Herkes binasına ayrılır' },
-  { k: 'kbb', t: '14:00', n: 'Kim Bu Büyücü?', d: 'Alındaki isim, evet ya da hayır' },
-  { k: 'quiz', t: '17:00', n: 'Bilgi Yarışması', d: 'Sorular TV’de, cevaplar telefonda' },
-  { k: 'potion', t: '17:40', n: 'İksir Yarışması', d: 'Kör tadım, binalar yarışır' },
-  { k: 'de', t: '19:00', n: 'Ölüm Yiyen Kim?', d: 'Aramızdaki hainleri bul' },
-  { k: 'cup', t: '19:50', n: 'Ev Kupası', d: 'Kazanan bina açıklanır' }
+  { k: 'sort', n: 'Seçmen Şapka', d: 'Herkes binasına ayrılır' },
+  { k: 'kbb', n: 'Kim Bu Büyücü?', d: 'Alındaki isim, evet ya da hayır' },
+  { k: 'quiz', n: 'Bilgi Yarışması', d: 'Sorular TV’de, cevaplar telefonda' },
+  { k: 'potion', n: 'İksir Yarışması', d: 'Kör tadım, binalar yarışır' },
+  { k: 'de', n: 'Ölüm Yiyen Kim?', d: 'Aramızdaki hainleri bul' },
+  { k: 'cup', n: 'Ev Kupası', d: 'Kazanan bina açıklanır' }
 ];
 function tileStatus(k) {
   if (k === 'sort') return G.done.sort ? 'Binalar belli' : '';
@@ -459,7 +459,7 @@ function vHub() {
   const qr = quizResult();
   const tiles = TILES.map((x, i) => {
     const st = tileStatus(x.k);
-    return '<button class="tile' + (st ? ' done' : '') + '" data-go="' + x.k + '"><span class="tk"><span class="num">' + x.t + '</span><kbd>' + (i + 1) + '</kbd></span><span class="tn">' + esc(x.n) + '</span><span class="td">' + esc(x.d) + '</span>' +
+    return '<button class="tile' + (st ? ' done' : '') + '" data-go="' + x.k + '"><span class="tk"><span class="rn">' + ['I', 'II', 'III', 'IV', 'V', 'VI'][i] + '</span></span><span class="tn">' + esc(x.n) + '</span><span class="td">' + esc(x.d) + '</span>' +
       (st ? '<span class="ts">' + esc(st) + '</span>' : '') + '</button>';
   }).join('');
   const houses = sorted ? '<div class="hstrip">' + HK.map((k) => {
@@ -468,7 +468,10 @@ function vHub() {
       '<div class="hn"><b>' + HOUSES[k].n + '</b><span class="mem">' + (mem.length ? mem.map((p) => '<span class="mav" title="' + esc(p.name) + '">' + avatar(p.av) + '</span>').join('') + (s[k] === 1 ? '<em>×2</em>' : '') : 'Bu yıl boş') + '</span></div>' +
       '<div class="hp num">' + (mem.length ? t[k] : '') + '</div></div>';
   }).join('') + '</div>'
-    : '<div class="hstrip pre"><div class="seats">' + (ps.length ? ps.map((p) => '<div class="seat"><div class="avw">' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') : '<span class="muted">Henüz kimse katılmadı. QR’ı okutan herkes burada görünür.</span>') + '</div><div class="pre-note">Binalar Seçmen Şapka töreninde belli olacak</div></div>';
+    : '<div class="hstrip pre"><div class="pre-count"><span class="eyebrow">Katılanlar</span><b class="num">' + ps.length + '</b></div><div class="seats">' +
+      ps.map((p) => '<div class="seat"><div class="avw">' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') +
+      Array.from({ length: Math.max(0, 6 - ps.length) }, () => '<div class="seat empty"><div class="ph"></div><div class="nm"></div></div>').join('') +
+      '</div><div class="pre-note">' + (ps.length ? 'Binalar Seçmen Şapka töreninde belli olacak' : 'QR’ı okutan herkes burada belirir') + '</div></div>';
   return '<div class="hub-wrap">' +
     '<div class="topline"><div class="brand"><span class="t">Hogwarts’a Dönüş</span><span class="s">Oyun Salonu</span></div><span class="eyebrow">25 Aralık · İstanbul</span></div>' +
     '<div class="hub-main"><div class="hub-left"><h1>Bugünün <em>oyunları</em></h1><div class="tiles">' + tiles + '</div>' +
@@ -484,7 +487,7 @@ function vSort() {
   const s = G.sort, ps = plist();
   if (s.ph === 'idle') {
     return topline('Seçmen Şapka', 'Tören') + '<div class="intro">' +
-      '<div class="intro-l"><span class="eyebrow">11:00 · Gün başlıyor</span><h1>Şapka <em>dinliyor</em></h1>' +
+      '<div class="intro-l"><span class="eyebrow">I · Günün ilk oyunu</span><h1>Şapka <em>dinliyor</em></h1>' +
       '<p class="lede">Herkes telefonunda sekiz kısa soruyu cevaplar. Sonra Şapka, tek tek, herkesi binasına gönderir. Dört bina da açılır; kimin nereye düşeceğini cevaplar belirler.</p>' +
       '<ol class="steps"><li>QR’ı okutup katılın</li><li>Telefondaki soruları dürüstçe cevaplayın</li><li>Tören başlayınca ekrana bakın</li></ol></div>' +
       '<div class="intro-r">' + crestRow() + '</div></div>' + rosterBar();
@@ -562,7 +565,7 @@ function vDe() {
   const d = G.de, ps = plist();
   const head = topline('Ölüm Yiyen Kim?', d.night ? (d.ph === 'night' ? d.night + '. gece' : d.night + '. gün') : '');
   if (d.ph === 'idle') {
-    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">19:00 · Dizi öncesi</span><h1>Aramızda <em>biri</em> var</h1>' +
+    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">V · Dizi öncesi</span><h1>Aramızda <em>biri</em> var</h1>' +
       '<p class="lede">Anlatıcı telefonlar. Gece herkes telefonuna bakar ve bir seçim yapar, kimin ne yaptığı belli olmaz. Gündüz tartışılır, oylanır. Ölüm Yiyenler Azkaban’a gidene ya da Hogwarts’ı ele geçirene kadar sürer.</p>' +
       '<div class="setting">Ölüm Yiyen sayısı <button class="seg' + (d.nDE === 1 ? ' on' : '') + '" data-nde="1">1</button><button class="seg' + (d.nDE === 2 ? ' on' : '') + '" data-nde="2">2</button>' +
       '<span class="muted">' + (ps.length < 6 && d.nDE === 2 ? '6 kişiden azsa 1 olur' : '') + '</span></div></div>' +

@@ -28,6 +28,7 @@ h1 em,h2 em,.serif em{font-style:italic;color:var(--gold)}
 .tile:hover,.tile:focus-visible{border-color:var(--gold);transform:translateY(-2px)}
 .tile .tk{display:flex;justify-content:space-between;align-items:center;color:var(--gold);font-size:.92em;letter-spacing:.08em}
 .tile .tk kbd{opacity:.4}
+.tile .rn{font-family:var(--serif);font-size:1.15em;letter-spacing:.06em}
 .tile .tn{font-family:var(--serif);font-weight:500;font-size:1.75em;line-height:1.05;margin-top:.15em}
 .tile .td{color:var(--mute);font-size:1em}
 .tile .ts{margin-top:auto;padding-top:.5em;font-size:.86em;color:var(--ink);display:flex;align-items:center;gap:.5em}
@@ -47,7 +48,10 @@ h1 em,h2 em,.serif em{font-style:italic;color:var(--gold)}
 .mem em{font-style:normal;font-size:.8em;color:var(--gold);border:1px solid var(--line2);border-radius:999px;padding:.05em .55em;margin-left:.3em}
 .hcell .hp{font-size:2.3em;font-weight:500}
 .hstrip.pre{display:flex;align-items:center;justify-content:space-between;gap:2em;min-height:12vh}
-.hstrip.pre .seats{gap:1.4em}
+.hstrip.pre .seats{gap:1.4em;flex:1;flex-wrap:nowrap}
+.pre-count{flex:none;min-width:6em}
+.pre-count b{display:block;font-size:3em;font-weight:500;line-height:1;margin-top:.15em}
+.seat.empty .ph{width:5em;height:5em;margin:0 auto .5em;border:1px dashed var(--line2);border-radius:50%;opacity:.7}
 .pre-note{color:var(--mute);font-family:var(--book);font-style:italic;font-size:1.15em}
 
 /* ============================ TV: ORTAK ============================ */
