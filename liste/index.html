@@ -290,7 +290,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
    sheet  : id of the response spreadsheet (shared: anyone with the link can view)
    tabLog : tab that receives the form rows, tabVotes: tab that mirrors the invitation votes
    minVotes: a dish joins the list once this many people voted for it                      */
-const CFG={form:"https://docs.google.com/forms/d/e/1FAIpQLSeXSxHaM4FLnPZU66z2vO9iBBoRrx8-Bhq6VDs1DcYXS7ZgLw/",kKey:"entry.192862100",kVal:"entry.1515530437",sheet:"1t5zxiqqmC-D1Uljp4HUHgJfcG4BaZngFxO5elFBVhco",tabLog:"Form Yanıtları 1",tabVotes:"Oylar",minVotes:1,img:"../img/"};
+const CFG={form:"https://docs.google.com/forms/d/e/1FAIpQLSeXSxHaM4FLnPZU66z2vO9iBBoRrx8-Bhq6VDs1DcYXS7ZgLw/",kKey:"entry.192862100",kVal:"entry.1515530437",sheet:"1t5zxiqqmC-D1Uljp4HUHgJfcG4BaZngFxO5elFBVhco",tabLog:"Form Yanıtları 1",tabVotes:"Oylar",minVotes:1,since:Date.UTC(2026,11,2,10,0,0),testVotes:["Ravenclaw Pençeleri, Kazanda Patlamış Mısır, Nimbus 2000 Süpürgeleri||Felix Felicis","Mandrake Fideleri, Ravenclaw Pençeleri, Şamarcı Söğüt, Çikolatalı Asalar|Tt, Yur|Felix Felicis"],img:"../img/"};
 const STORES={M:["Market","#c9a45c"],N:["Manav","#6fae86"],P:["Pasta malzemecisi","#c98a9a"],T:["Tekel","#8f9fd0"]};
 // [name, qty, store, how it is used]
 const DATA=[
@@ -372,6 +372,7 @@ function pull(){
     pulling=false;
     if(!rows){failing=true;status();return}
     failing=false;lastOk=Date.now();
+    rows=rows.filter(r=>stamp(r[0])>=(CFG.since||0));   // rows older than CFG.since are test ticks
     const t={},x={};rows.forEach(r=>{if(r[1])reduce(t,x,r[1],r[2]||"")});
     const seen={};rows.forEach(r=>{if(r[1])seen[r[1]]=r[2]||""});
     Object.keys(P).forEach(k=>{                      // keep what this phone just did until the sheet shows it
@@ -396,12 +397,15 @@ function status(){
 }
 
 /* ---------- which dishes are on the menu: from the invitation votes ---------- */
+const stamp=s=>{const m=/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?/.exec(s||"");return m?Date.UTC(+m[1],+m[2],+m[3],+m[4]||0,+m[5]||0,+m[6]||0):Infinity};
+const isTest=r=>(CFG.testVotes||[]).includes([0,1,2].map(i=>(r[i]||"").trim()).join("|"));   // the invitation's trial submissions
 function votes(){
   if(!V)return null;const c={},dr={};let all=0;const sug=[];
-  V.forEach(r=>{(r[0]||"").split(",").map(s=>s.trim()).filter(Boolean).forEach(n=>c[n]=(c[n]||0)+1);
+  const RV=V.filter(r=>!isTest(r));
+  RV.forEach(r=>{(r[0]||"").split(",").map(s=>s.trim()).filter(Boolean).forEach(n=>c[n]=(c[n]||0)+1);
     (r[1]||"").split(",").map(s=>s.trim()).filter(Boolean).forEach(n=>{if(!sug.some(q=>q.toLocaleLowerCase("tr")===n.toLocaleLowerCase("tr")))sug.push(n)});
     const d=(r[2]||"").trim();if(d==="Hepsini denerim")all++;else if(d)dr[d]=(dr[d]||0)+1});
-  return {c,dr,all,sug,n:V.length};
+  return {c,dr,all,sug,n:RV.length};
 }
 function menu(){
   const v=votes();
