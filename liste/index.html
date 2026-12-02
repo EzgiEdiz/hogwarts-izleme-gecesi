@@ -90,6 +90,9 @@ h1 i{font-style:italic}
 .kind{order:-1;font-stretch:112%;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
 h2{margin:3px 0 0;font-family:var(--serif);font-weight:400;font-size:25px;line-height:1.08;text-wrap:balance}
 .why{margin-top:4px;font-size:13.5px;color:var(--mute)}
+.rcp{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 2px 18px;padding:0 2px;font-size:13.5px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.rcp::after{content:"↗";font-size:12px}
+.rcp:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .ring{position:relative;width:46px;height:46px}
 .ring svg{display:block;width:46px;height:46px;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:3}
@@ -102,7 +105,7 @@ h2{margin:3px 0 0;font-family:var(--serif);font-weight:400;font-size:25px;line-h
 .more{display:none}
 .dish.full .more{display:block;margin-top:5px;font-size:13px;color:var(--ok)}
 .dish.shut:not(.full) .more{display:block;margin-top:5px;font-size:13px;color:var(--mute)}
-.dish.shut .why,.dish.shut .items,.dish.shut .addf,.dish.shut .empty{display:none}
+.dish.shut .rcp,.dish.shut .why,.dish.shut .items,.dish.shut .addf,.dish.shut .empty{display:none}
 .dish.shut{padding-bottom:18px}
 .end{display:flex;align-items:center;gap:6px}
 .chev{width:24px;height:24px;display:grid;place-items:center;color:var(--mute);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
@@ -318,11 +321,11 @@ const DATA=[
  ["Her Çeşit Fasulye","Tatlı","fasulye","Şansına hangi tat çıkarsa",[
   ["Renkli jelibon fasulye","2 paket","M","Kâseye dökülür, hazır"]]],
  ["Uyanıklık İksiri","İksir · Espresso Martini","d:espresso","Votkalı, kahveli, üstü köpüklü",[
-  ["Votka","35 cl","T","Bardak başına 30 ml"],["Kahlúa kahve likörü","35 cl","T","Bardak başına 30 ml"],["Espresso ya da moka kahvesi","1 paket","M","Bardak başına 30 ml, taze demlenir"],["Kahve çekirdeği","1 küçük paket","M","Köpüğün üstüne üç tane"]]],
+  ["Votka","35 cl","T","Bardak başına 30 ml"],["Kahlúa kahve likörü","35 cl","T","Bardak başına 30 ml"],["Espresso ya da moka kahvesi","1 paket","M","Bardak başına 30 ml, taze demlenir"],["Kahve çekirdeği","1 küçük paket","M","Köpüğün üstüne üç tane"]],"https://www.kahlua.com/en/drinks/espresso-martini/"],
  ["Lupin’in Çikolatası","İksir · Chocolate Peppermint Martini","d:lupin","Naneli, çikolatalı, tatlı niyetine",[
-  ["Votka","35 cl","T","Bardak başına 30 ml"],["Kahlúa kahve likörü","35 cl","T","Bardak başına 30 ml"],["Nane likörü","50 cl","T","Bardak başına 15 ml"],["Çikolata likörü","50 cl","T","Bardak başına 15 ml"],["Çikolata sosu","1 şişe","M","Bardağın ağzına sürülür"],["Naneli baston şeker","1 paket","M","Kırılıp bardağın ağzına yapıştırılır"]]],
+  ["Votka","35 cl","T","Bardak başına 30 ml"],["Kahlúa kahve likörü","35 cl","T","Bardak başına 30 ml"],["Nane likörü","50 cl","T","Bardak başına 15 ml"],["Çikolata likörü","50 cl","T","Bardak başına 15 ml"],["Çikolata sosu","1 şişe","M","Bardağın ağzına sürülür"],["Naneli baston şeker","1 paket","M","Kırılıp bardağın ağzına yapıştırılır"]],"https://www.kahlua.com/en/drinks/chocolate-peppermint-martini/"],
  ["Anka Ateşi","İksir · Spicy Orange Spritz","d:anka","Portakallı, köpüklü, hafif acılı",[
-  ["Portakal likörü","50 cl","T","Bardak başına 60 ml"],["Köpüklü şarap, sek (brut)","1 şişe","T","Bardak başına 90 ml, üstü tamamlanır"],["Portakal","8 adet","N","Suyu sıkılır, dilimi süs olur"],["Taze nane","1 demet","N","Bardak başına 6 yaprak, çalkalanır"],["Toz acı biber","1 küçük paket","M","Bardağa bir tutam"],["Soda","6 şişe","M","Üstüne bir parmak"]]],
+  ["Portakal likörü","50 cl","T","Bardak başına 60 ml"],["Köpüklü şarap, sek (brut)","1 şişe","T","Bardak başına 90 ml, üstü tamamlanır"],["Portakal","8 adet","N","Suyu sıkılır, dilimi süs olur"],["Taze nane","1 demet","N","Bardak başına 6 yaprak, çalkalanır"],["Toz acı biber","1 küçük paket","M","Bardağa bir tutam"],["Soda","6 şişe","M","Üstüne bir parmak"]],"https://www.distilleries-provence.com/en/blog/spicy-orange-spritz"],
  ["Tereyağlı Birra","İksir, alkolsüz","d:butterbeer","Karamelli gazoz, üstü krema",[
   ["Gazoz","6 kutu","M","Soğuk servis"],["Karamel sosu","1 şişe","M","Önce az gazozla karıştırılıp eritilir"],["Sprey krem şanti","1 kutu","M","Üstüne köpük"],["Toz tarçın","1 paket","M","Kremanın üstüne"]]],
  ["Büfe","Sofra","","Her yemek ve iksir için ortak",[
@@ -411,7 +414,7 @@ function addQty(list){const m=list.map(q=>/^(\d+)\s+(.+)$/.exec(q));
   if(m.every(Boolean)&&m.every(x=>x[2]===m[0][2]))return m.reduce((a,x)=>a+ +x[1],0)+" "+m[0][2];return list.join(" + ")}
 function groups(){
   const M=menu();let out;
-  if(mode==="dish")out=M.map(({d,di,n})=>({id:"d"+di,title:d[0],kind:d[1]+(n!=null?" · "+n+" oy":""),why:d[3],
+  if(mode==="dish")out=M.map(({d,di,n})=>({id:"d"+di,title:d[0],kind:d[1]+(n!=null?" · "+n+" oy":""),why:d[3],url:d[5],
     img:d[2]?CFG.img+(d[2].startsWith("d:")?"drink-"+d[2].slice(2):"food-"+d[2])+".jpg":"",
     rows:d[4].map((it,ii)=>({keys:["t:"+di+"-"+ii],name:it[0],qty:it[1],tag:STORES[it[2]][0],col:STORES[it[2]][1],note:it[3]}))}));
   else out=Object.keys(STORES).map(k=>{const by=new Map();
@@ -451,7 +454,7 @@ function build(){
         x.onclick=()=>{const name=r.name,was=!!T["xt:"+r.xid];change("xd:"+r.xid,"sil");build();
           snack(name+" silindi",()=>{change("xa:"+r.xid,name);if(was)change("xt:"+r.xid,"on");build()})};li.append(x)}
       ul.append(li)});
-    sec.append(dh,ul);
+    sec.append(dh);if(g.url){const a=h("a","rcp","Orijinal tarif");a.href=g.url;a.target="_blank";a.rel="noopener";sec.append(a)}sec.append(ul);
     if(g.manual){
       if(!g.rows.length)sec.append(h("p","empty","Henüz eklenen bir şey yok."));
       const v=votes(),names=Object.values(X).map(n=>n.toLocaleLowerCase("tr")),sg=v?v.sug.filter(s=>!names.includes(s.toLocaleLowerCase("tr"))):[];
