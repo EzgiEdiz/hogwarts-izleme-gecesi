@@ -437,3 +437,45 @@ body.hub .eyebrow{font-size:.9em;color:#bdb6a6}
 .ph .hat-q{font-family:var(--serif);font-style:italic;font-size:17px;line-height:1.45;color:#efe6d2;margin:12px 4px 2px;max-width:30ch}
 @media (max-width:900px){.song{grid-template-columns:1fr;gap:3vh}.song-hat{width:28vh}}
 @media (prefers-reduced-motion:reduce){.stanza span,.hat-line span{animation:none;opacity:1}.cer-hat,.cm .avw{animation:none}}
+
+/* ============================ Telefon soru ekranı v2 ============================ */
+.ph main:has(.sq2){justify-content:flex-start;padding-top:6px}
+.ph .sq2{display:flex;flex-direction:column;animation:sqin .38s cubic-bezier(.2,.8,.2,1) both}
+.ph .sq2.back{animation-name:sqback}
+@keyframes sqin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes sqback{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+.ph .sq-top{display:flex;align-items:center;gap:12px;margin:2px 0 26px}
+.ph .sq-back{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--ink);font:400 22px/1 var(--serif);display:grid;place-items:center;padding:0 0 3px}
+.ph .sq-back.off{visibility:hidden}
+.ph .sq-seg{flex:1;display:flex;align-items:center;gap:4px}
+.ph .sq-seg i{flex:1;height:3px;border-radius:2px;background:rgba(239,230,207,.14);transition:background .3s}
+.ph .sq-seg i.done{background:rgba(201,164,92,.7)}
+.ph .sq-seg i.cur{background:var(--gold);box-shadow:0 0 10px rgba(201,164,92,.6)}
+.ph .sq-seg i.star{flex:none;width:9px;height:9px;border-radius:1px;transform:rotate(45deg);margin-left:3px}
+.ph .sq-n{flex:none;min-width:54px;text-align:right;font:500 17px/1 var(--serif);color:var(--gold);letter-spacing:.04em}
+.ph .sq-n em{font-style:normal;color:var(--dim);font-size:13px}
+.ph .sq-eye{font:500 11px/1 var(--sans);letter-spacing:.28em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+.ph .sq2 .qbig{font-size:clamp(26px,7.4vw,32px);line-height:1.16;margin:0 0 26px;letter-spacing:-.005em}
+.ph .opts{gap:12px}
+.ph .opt{position:relative;align-items:flex-start;gap:14px;min-height:64px;padding:16px 16px 16px 14px;border-radius:16px;border:1px solid rgba(201,164,92,.24);
+  background:linear-gradient(180deg,rgba(239,230,207,.045),rgba(239,230,207,.01)),rgba(12,18,36,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+  font-size:16.5px;line-height:1.38;color:var(--ink);opacity:0;animation:optin .4s var(--d) cubic-bezier(.2,.8,.2,1) both;transition:border-color .2s,background .2s,transform .12s,opacity .25s}
+@keyframes optin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ph .opt .mk{flex:none;width:30px;height:30px;margin-top:-3px;border-radius:50%;border:1px solid rgba(201,164,92,.45);display:grid;place-items:center;font:500 12px/1 var(--serif);color:var(--gold);letter-spacing:.02em;transition:background .2s,color .2s}
+.ph .opt .tx{padding-top:1px}
+.ph .opt:active{transform:scale(.985)}
+.ph .opt.on{border-color:var(--gold);background:linear-gradient(180deg,rgba(201,164,92,.22),rgba(201,164,92,.08)),rgba(12,18,36,.8);box-shadow:0 0 0 1px rgba(201,164,92,.35),0 10px 30px rgba(201,164,92,.12)}
+.ph .opt.on .mk{background:var(--gold);color:#140f05;border-color:var(--gold)}
+.ph .opts.picked .opt:not(.on){animation:none;opacity:.35}
+.ph .sq-hint{margin:22px 0 0;text-align:center;font:italic 15px/1.4 var(--serif);color:var(--dim)}
+.ph .sq-sub{margin:-12px 0 22px;color:var(--mute);font-size:15px;line-height:1.45}
+.ph .wish2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ph .wt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 10px 16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--hc2) 70%,transparent);
+  background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--hc2) 55%,transparent),transparent 75%),rgba(12,18,36,.8);color:var(--ink);opacity:0;animation:optin .4s var(--d) cubic-bezier(.2,.8,.2,1) both;transition:transform .12s,box-shadow .2s}
+.ph .wt:active{transform:scale(.97)}
+.ph .wt .crest.sm{width:54px}
+.ph .wt b{font:500 19px/1.1 var(--serif);margin-top:4px}
+.ph .wt span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.ph .wt-any{margin-top:12px;width:100%;min-height:56px;border-radius:16px;border:1px dashed rgba(201,164,92,.5);background:transparent;color:var(--ink);font:italic 18px/1 var(--serif)}
+.ph .wt-any:active{background:rgba(201,164,92,.1)}
+@media (prefers-reduced-motion:reduce){.ph .sq2,.ph .opt,.ph .wt{animation:none;opacity:1}}

@@ -191,18 +191,20 @@ function vSort() {
   if (s.ph === 'idle') return '<div class="center">' + crest(null, 'lg') + '<div class="eyebrow">Seçmen Şapka</div><div class="status">Tören birazdan</div><p class="sub">Sorular başlayınca burada açılacak. Dürüst ol, Şapka anlar.</p></div>';
   if (s.ph === 'test') {
     const L = sortLocal();
-    if (L.done) return '<div class="center"><div class="hat">' + crest(null, 'lg') + '</div><div class="status">Şapka seni dinledi</div><p class="sub">Diğerleri bitirince tören TV’de başlayacak.</p><div id="sortwait" class="mini-roster">' + sortWaitHTML() + '</div><button class="btn ghost" id="sredo">Cevaplarımı değiştir</button></div>';
+    if (L.done) return '<div class="center"><div class="bigav hatav">' + avatar('sapka') + '</div><div class="status">Şapka seni dinledi</div><p class="sub">Diğerleri bitirince tören TV’de başlayacak.</p><div id="sortwait" class="mini-roster">' + sortWaitHTML() + '</div><button class="btn ghost" id="sredo">Cevaplarımı değiştir</button></div>';
     const i = L.i;
     if (i < SORT_Q.length) {
       const Q = SORT_Q[i]; const opts = seededOrder(me.id + ':' + i, Q.a.map((_, k) => String(k)));
-      return '<div class="sq"><div class="qmeta"><span>Soru ' + (i + 1) + ' / ' + (SORT_Q.length + 1) + '</span>' + (i > 0 ? '<button class="btn ghost" id="sback">Geri</button>' : '') + '</div>' +
-        '<div class="tbar"><i style="transform:scaleX(' + (i / (SORT_Q.length + 1)) + ')"></i></div><h2 class="qbig">' + esc(Q.q) + '</h2><div class="choices">' +
-        opts.map((k) => '<button class="choice' + (L.a[i] === k ? ' on' : '') + '" data-h="' + k + '">' + esc(Q.a[+k].t) + '</button>').join('') + '</div></div>';
+      return '<div class="sq sq2 ' + (sortDir < 0 ? 'back' : 'fwd') + '">' + sortProg(i) +
+        '<span class="sq-eye">Şapka soruyor</span><h2 class="qbig">' + esc(Q.q) + '</h2><div class="choices opts">' +
+        opts.map((k, n) => '<button class="choice opt' + (L.a[i] === k ? ' on' : '') + '" data-h="' + k + '" style="--d:' + (n * 45) + 'ms"><span class="mk" aria-hidden="true">' + ['I', 'II', 'III', 'IV'][n] + '</span><span class="tx">' + esc(Q.a[+k].t) + '</span></button>').join('') + '</div>' +
+        '<p class="sq-hint">Doğru ya da yanlış cevap yok. İçinden geleni seç.</p></div>';
     }
-    return '<div class="sq"><div class="qmeta"><span>Son soru</span><button class="btn ghost" id="sback">Geri</button></div><div class="tbar"><i style="transform:scaleX(.95)"></i></div><h2 class="qbig">' + WISH_Q + '</h2>' +
-      '<p class="sub">Şapka dileğini dinler ama son kararı o verir.</p><div class="choices wish">' +
-      HK.map((h) => '<button class="choice h" data-w="' + h + '" style="--hc:' + HOUSES[h].c2 + '">' + crest(h, 'xs') + '<span>' + HOUSES[h].n + '</span></button>').join('') +
-      '<button class="choice" data-w="-">Şapka bilir</button></div></div>';
+    return '<div class="sq sq2 ' + (sortDir < 0 ? 'back' : 'fwd') + '">' + sortProg(i) +
+      '<span class="sq-eye">Son söz</span><h2 class="qbig">' + WISH_Q + '</h2>' +
+      '<p class="sq-sub">Şapka dileğini dinler, ama son kararı o verir.</p><div class="wish2">' +
+      HK.map((h, n) => '<button class="wt" data-w="' + h + '" style="--hc:' + HOUSES[h].c + ';--hc2:' + HOUSES[h].c2 + ';--d:' + (n * 45) + 'ms">' + crest(h, 'sm') + '<b>' + HOUSES[h].n + '</b><span>' + HOUSES[h].trait.split(' · ')[0] + '</span></button>').join('') +
+      '</div><button class="wt-any" data-w="-">Şapka bilir</button></div>';
   }
   if (s.ph === 'song') return '<div class="center think-ph"><div class="bigav hatav">' + avatar('sapka') + '</div><div class="eyebrow">Tören başladı</div><div class="status">Şapka şarkısını söylüyor</div><p class="sub">Sonra isimleri alfabetik sırayla okuyacak. Gözün TV’de olsun.</p></div>';
   if (s.ph === 'ceremony') {
@@ -214,6 +216,17 @@ function vSort() {
   return vHub();
 }
 let buzzedFor = '';
+let sortDir = 1;
+function sortProg(i) {
+  const n = SORT_Q.length;
+  let seg = '';
+  for (let k = 0; k < n; k++) seg += '<i class="' + (k < i ? 'done' : k === i ? 'cur' : '') + '"></i>';
+  seg += '<i class="star' + (i >= n ? ' cur' : '') + '"></i>';
+  const RN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  return '<div class="sq-top">' + (i > 0 ? '<button class="sq-back" id="sback" aria-label="Önceki soru">‹</button>' : '<span class="sq-back off"></span>') +
+    '<div class="sq-seg" role="progressbar" aria-valuemin="0" aria-valuemax="' + (n + 1) + '" aria-valuenow="' + (i + 1) + '">' + seg + '</div>' +
+    '<span class="sq-n">' + (i < n ? RN[i] + '<em> / X</em>' : 'Dilek') + '</span></div>';
+}
 function houseReveal(h, fresh) {
   const H = HOUSES[h];
   const line = S.sort && S.sort.lines ? S.sort.lines[me.id] : '';
@@ -327,9 +340,14 @@ function bindView() {
   const e = $('#edit'); if (e) e.onclick = () => { editing = true; render(); };
   if (S.view === 'sort') {
     const L = sortL;
-    main.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { L.a[L.i] = b.dataset.h; L.i++; store.set('hg-sort', L); send({ t: 'sort', id: me.id, a: L.a, w: L.w, done: false }); buzz(10); render(); window.scrollTo(0, 0); });
+    main.querySelectorAll('.opt[data-h]').forEach((b) => b.onclick = () => {
+      if (main.querySelector('.opts.picked')) return;
+      L.a[L.i] = b.dataset.h; store.set('hg-sort', L); buzz(10);
+      main.querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', o === b)); b.closest('.opts').classList.add('picked');
+      setTimeout(() => { L.i++; sortDir = 1; store.set('hg-sort', L); send({ t: 'sort', id: me.id, a: L.a, w: L.w, done: false }); render(); window.scrollTo(0, 0); }, 320);
+    });
     main.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { L.w = b.dataset.w === '-' ? null : b.dataset.w; L.done = true; store.set('hg-sort', L); send({ t: 'sort', id: me.id, a: L.a, w: L.w, done: true }); buzz([20, 40, 20]); render(); });
-    const bk = $('#sback'); if (bk) bk.onclick = () => { L.i = Math.max(0, L.i - 1); store.set('hg-sort', L); render(); };
+    const bk = $('#sback'); if (bk) bk.onclick = () => { L.i = Math.max(0, L.i - 1); sortDir = -1; store.set('hg-sort', L); render(); };
     const rd = $('#sredo'); if (rd) rd.onclick = () => { L.done = false; L.i = 0; store.set('hg-sort', L); send({ t: 'sort', id: me.id, a: L.a, w: L.w, done: false }); render(); };
   }
   const rc = $('#rolecard');
