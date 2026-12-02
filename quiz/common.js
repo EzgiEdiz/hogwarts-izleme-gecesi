@@ -77,9 +77,9 @@
 
   /* ---------- Avatarlar (özgün çizimler) ---------- */
   const AV = {
-    asa: { n: 'Asa' }, iksir: { n: 'İksir' }, sapka: { n: 'Şapka' }, kazan: { n: 'Kazan' },
-    supurge: { n: 'Süpürge' }, tuy: { n: 'Tüy Kalem' }, top: { n: 'Kanatlı Top' }, kumsaati: { n: 'Zaman Çarkı' },
-    mum: { n: 'Mum' }, anahtar: { n: 'Uçan Anahtar' }, kitap: { n: 'Büyü Kitabı' }, kure: { n: 'Kristal Küre' }
+    asa: { n: 'Mürver Asa' }, iksir: { n: 'Çok Özlü İksir' }, sapka: { n: 'Seçmen Şapka' }, kazan: { n: 'Çatlak Kazan' },
+    supurge: { n: 'Nimbus 2000' }, tuy: { n: 'Kopya Çekme Karşıtı Tüy Kalem' }, top: { n: 'Altın Snitch' }, kumsaati: { n: 'Zaman Döndürücü' },
+    mum: { n: 'Uçan Mumlar' }, anahtar: { n: 'Kanatlı Anahtar' }, kitap: { n: 'Canavarların Canavar Kitabı' }, kure: { n: 'Kehanet Küresi' }
   };
   const AV_KEYS = Object.keys(AV);
   /* Avatarlar Blender’da render edilmiş özgün nesne görselleri (img/av/*.jpg) */
