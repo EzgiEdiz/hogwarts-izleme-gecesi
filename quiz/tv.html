@@ -42,11 +42,11 @@ const saved = store.get(KEY);
 const urlRoom = (params.get('oda') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 /* Oyunlar ana ekranından gelince geri dönüş bağlantısı (yalnızca aynı site) */
 const BACK = (() => { try { const u = new URL(params.get('donus') || '', location.href); return params.get('donus') && u.origin === location.origin ? u.href : ''; } catch (e) { return ''; } })();
-if (saved && saved.room && (!urlRoom || saved.room === urlRoom)) { G = saved; if (G.cfgv !== 2 && G.ph === 'lobby') { G.total = 15; G.cfgv = 2; } }
+if (saved && saved.room && (!urlRoom || saved.room === urlRoom)) { G = saved; if (G.cfgv !== 3 && G.ph === 'lobby') { G.total = QS.length; G.cfgv = 3; } }
 else G = fresh(urlRoom || roomCode());
 
 function fresh(room) {
-  return { room, ph: 'lobby', expected: 6, total: 15, limit: 20000, cfgv: 2, sound: true, theme: document.body.dataset.theme || 'salon',
+  return { room, ph: 'lobby', expected: 6, total: QS.length, limit: 20000, cfgv: 3, sound: true, theme: document.body.dataset.theme || 'salon',
     qi: -1, order: [], perm: [], used: [], players: {}, answers: {}, ends: 0, rem: 0, paused: false, seq: 0, res: null, prevRank: {}, gid: '' };
 }
 if (theme) G.theme = theme; else document.body.dataset.theme = G.theme || 'salon';
@@ -428,7 +428,7 @@ function viewLobby() {
 function settingsHTML() {
   const sel = (name, opts, val, fmt, label) => '<label>' + label + ' <select data-set="' + name + '">' + opts.map((o) => '<option value="' + o + '"' + (String(o) === String(val) ? ' selected' : '') + '>' + fmt(o) + '</option>').join('') + '</select></label>';
   return sel('expected', [2, 3, 4, 5, 6, 7, 8, 9, 10], G.expected, (o) => o, 'Oyuncu') +
-    sel('total', [10, 15, 20, 25].filter((x) => x <= QS.length), G.total, (o) => o, 'Soru') +
+    sel('total', [10, 15, 20, 25, 30, QS.length].filter((x, i, a) => x <= QS.length && a.indexOf(x) === i), G.total, (o) => o === QS.length ? 'Hepsi (' + o + ')' : o, 'Soru') +
     sel('limit', [15000, 20000, 30000], G.limit, (o) => (o / 1000) + ' sn', 'Süre') +
     sel('sound', [1, 0], G.sound ? 1 : 0, (o) => o ? 'Açık' : 'Kapalı', 'Ses') +
     sel('theme', ['sinema', 'salon', 'parsomen'], G.theme, (o) => ({ sinema: 'Sinema', salon: 'Büyük Salon', parsomen: 'Parşömen' }[o]), 'Görünüm');
