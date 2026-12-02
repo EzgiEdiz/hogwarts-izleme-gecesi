@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oyun Salonu · Hogwarts’a Dönüş</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=EB+Garamond:ital,wght@0,400..600;1,400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../quiz/quiz.css">
+<link rel="stylesheet" href="oyun.css">
+</head>
+<body class="tv hub" data-theme="salon">
+<div class="backdrop" aria-hidden="true"></div>
+<div id="fx" aria-hidden="true"></div>
+<div class="stage"><div id="screen" class="screen"></div></div>
+<div class="controls" id="controls"></div>
+<div class="conn" id="conn"><i></i><span>Bağlanıyor…</span></div>
+<div id="panel"></div>
+<script src="../quiz/vendor/mqtt.min.js"></script>
+<script src="../quiz/vendor/qrcode.js"></script>
+<script src="../quiz/common.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+'use strict';
+const { params, roomCode, connectFirst, publish, esc, $, store, keepAwake, rand } = HQ;
+const { topics, HOUSES, HK, crest, avatar, ROLES, dealRoles, allocate, scoresFor, SORT_Q, PTS } = HG;
+const KEY = 'hg-tv';
+const SPEED = +params.get('hiz') || 1;
+const T = { think: 4200 / SPEED, kbb: 120000 / SPEED, night: 90000 / SPEED, day: 180000 / SPEED, vote: 60000 / SPEED };
+
+/* ---------- durum ---------- */
+function fresh(room) {
+  return {
+    room, view: 'hub', voice: true,
+    players: {}, ledger: [], done: {},
+    sort: { ph: 'idle', ans: {}, order: [], idx: -1, step: 'think', alloc: {} },
+    kbb: { cur: null, run: false, ends: 0, rem: T.kbb, att: {}, found: {}, out: false },
+    potion: { rank: [] },
+    de: deFresh(2, 0),
+    cup: { ph: 'live', step: 0 },
+    quizRoom: null, quizImported: 0
+  };
+}
+function deFresh(nDE, gen) {
+  return { gen: gen || 0, ph: 'idle', nDE, roles: {}, alive: {}, ready: {}, night: 0, picks: {}, acts: {}, heal: null, healSelf: -9, leg: {}, ends: 0, votes: {}, last: null, verdict: null, winner: null, awarded: false, round: 0 };
+}
+let G = store.get(KEY);
+const urlRoom = (params.get('oda') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+if (!G || !G.room || (urlRoom && urlRoom !== G.room)) G = fresh(urlRoom || roomCode());
+if (G.view === 'quiz') G.view = 'hub';
+function save() { store.set(KEY, G); }
+save();
+
+/* ---------- yardımcılar ---------- */
+const plist = () => Object.values(G.players).sort((a, b) => a.at - b.at);
+const P = (id) => G.players[id];
+const pname = (id) => (P(id) ? P(id).name : '?');
+function sizes() { const s = { g: 0, s: 0, r: 0, h: 0 }; plist().forEach((p) => { if (p.house) s[p.house]++; }); return s; }
+function totals() { const t = { g: 0, s: 0, r: 0, h: 0 }; G.ledger.forEach((e) => { if (t[e.h] != null) t[e.h] += e.pts; }); return t; }
+function activeHouses() { const s = sizes(); return HK.filter((k) => s[k] > 0); }
+function gameTotal(game) { return G.ledger.filter((e) => e.game === game).reduce((a, e) => a + e.pts, 0); }
+
+/* Kişiye puan: tek kişilik binada iki kat */
+function awardPlayer(id, raw, game, label) {
+  const p = P(id); if (!p || !p.house || !raw) return 0;
+  const mult = sizes()[p.house] === 1 ? 2 : 1;
+  const pts = raw * mult;
+  G.ledger.push({ k: rand(8), at: Date.now(), h: p.house, pts, raw, who: id, game, label: label + (mult > 1 ? ' · tek kişilik bina ×2' : '') });
+  return pts;
+}
+function awardHouse(h, pts, game, label) {
+  G.ledger.push({ k: rand(8), at: Date.now(), h, pts, raw: pts, who: null, game, label });
+}
+
+/* ---------- ses ve anlatıcı ---------- */
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); }
+function tone(f, t0, d, v, type) {
+  if (!AC) return; const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, AC.currentTime + t0); g.gain.exponentialRampToValueAtTime(v, AC.currentTime + t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + t0 + d);
+  o.connect(g).connect(AC.destination); o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + d + 0.05);
+}
+const SFX = {
+  join() { tone(784, 0, .25, .07); tone(1175, .07, .35, .05); },
+  reveal() { [392, 587, 784, 1175].forEach((f, i) => tone(f, i * .12, 1.3, .06)); },
+  low() { tone(220, 0, 1.6, .08, 'triangle'); tone(330, .1, 1.4, .05); },
+  tick() { tone(1400, 0, .05, .04, 'triangle'); },
+  end() { tone(660, 0, .3, .07); tone(440, .25, .6, .07); },
+  cup() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * .22, 1.6, .06)); }
+};
+document.addEventListener('pointerdown', audio);
+document.addEventListener('keydown', audio);
+let trVoice = null;
+function pickVoice() { try { const vs = speechSynthesis.getVoices(); trVoice = vs.find((v) => /^tr/i.test(v.lang)) || null; } catch (e) {} }
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text) {
+  if (!G.voice || !('speechSynthesis' in window) || !trVoice) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = trVoice; u.lang = trVoice.lang; u.rate = 0.92; u.pitch = 0.9; speechSynthesis.speak(u); } catch (e) {}
+}
+
+/* ---------- bağlantı ---------- */
+let client = null, brokerIdx = 0;
+const tp = topics(G.room);
+const conn = $('#conn');
+function setConn(s) { conn.className = 'conn ' + s; conn.querySelector('span').textContent = s === 'online' ? 'Bağlı · Oda ' + G.room : s === 'offline' ? 'Bağlantı yok, yeniden deneniyor' : 'Bağlanıyor…'; }
+const override = params.get('broker');
+let list = override ? [override] : HQ.BROKERS.slice();
+const pb = +params.get('b') || 0;
+if (!override && pb) list = [list[pb]].concat(list.filter((_, i) => i !== pb));
+connectFirst(list, { onStatus: setConn, onMessage }).then(({ client: c, url }) => {
+  client = c;
+  brokerIdx = override ? 0 : HQ.BROKERS.indexOf(url);
+  client.subscribe(tp.players, { qos: 1 });
+  client.on('connect', () => { client.subscribe(tp.players, { qos: 1 }); push(true); });
+  push(true); render();
+});
+function joinUrl() {
+  const u = new URL('./', location.href); u.search = '';
+  u.searchParams.set('oda', G.room);
+  if (brokerIdx > 0) u.searchParams.set('b', brokerIdx);
+  if (override) u.searchParams.set('broker', override);
+  return u.toString();
+}
+
+/* Herkese açık durum */
+function pub() {
+  const S = { room: G.room, view: G.view, t: Date.now(), pts: totals(), size: sizes(),
+    players: plist().map((p) => ({ id: p.id, name: p.name, av: p.av, house: p.house || null })) };
+  if (G.view === 'sort') {
+    const sr = G.sort;
+    S.sort = { ph: sr.ph, at: sr.at || 0, done: Object.keys(sr.ans).filter((id) => sr.ans[id].done), prog: Object.fromEntries(Object.keys(sr.ans).map((id) => [id, (sr.ans[id].a || []).filter(Boolean).length])),
+      cur: sr.ph === 'ceremony' ? sr.order[sr.idx] || null : null, step: sr.step };
+  }
+  if (G.view === 'kbb') { const k = G.kbb; S.kbb = { cur: k.cur, run: k.run, ends: k.ends, rem: k.rem, out: k.out }; }
+  if (G.view === 'de') {
+    const d = G.de;
+    S.de = { gen: d.gen, ph: d.ph, night: d.night, alive: d.alive, ready: Object.keys(d.ready), ends: d.ends,
+      acted: d.ph === 'night' ? Object.keys(d.acts) : [], voted: d.ph === 'vote' ? Object.keys(d.votes) : [],
+      last: d.last, verdict: d.verdict, winner: d.winner, n: Object.keys(d.roles).length, nDE: d.nDE,
+      roles: d.ph === 'end' ? d.roles : null,
+      dead: Object.fromEntries(Object.keys(d.roles).filter((id) => !d.alive[id]).map((id) => [id, d.roles[id]])) };
+  }
+  if (G.view === 'cup') S.cup = { ph: G.cup.ph, step: G.cup.step, order: cupOrder() };
+  if (G.view === 'quiz') S.quiz = { oda: G.quizRoom, b: brokerIdx };
+  if (G.view === 'potion') S.potion = { rank: G.potion.rank };
+  return S;
+}
+let pushT = null;
+function push(now) {
+  save();
+  if (!client) return;
+  clearTimeout(pushT);
+  const go = () => publish(client, tp.state, pub(), true);
+  if (now) go(); else pushT = setTimeout(go, 60);
+}
+/* Kişiye özel (Ölüm Yiyen) */
+function priv(id) {
+  if (!client) return;
+  const d = G.de, role = d.roles[id];
+  const m = { gen: d.gen, role: role || null };
+  if (role === 'oy') { m.mates = Object.keys(d.roles).filter((x) => x !== id && d.roles[x] === 'oy'); m.picks = d.ph === 'night' ? d.picks : {}; }
+  if (role === 'leg') m.leg = d.leg;
+  if (role === 'sif') m.noSelf = d.healSelf === d.night - 1 && d.ph === 'night';
+  m.act = d.ph === 'night' && d.acts[id] ? d.acts[id] : null;
+  m.vote = d.ph === 'vote' && d.votes[id] ? d.votes[id] : null;
+  publish(client, tp.to(id), m, true);
+}
+function privAll() { Object.keys(G.de.roles).forEach(priv); }
+
+/* ---------- telefon mesajları ---------- */
+function onMessage(topic, m) {
+  if (!m || topic !== tp.players) return;
+  const id = String(m.id || '').slice(0, 24); if (!id) return;
+  if (m.t === 'join') return onJoin(id, m);
+  if (!P(id)) return;
+  if (m.t === 'hello') { if (G.de.roles[id]) priv(id); push(); return; }
+  if (m.t === 'sort') return onSort(id, m);
+  if (m.t === 'ready') { if (G.view === 'de' && G.de.ph === 'deal' && G.de.roles[id]) { G.de.ready[id] = 1; push(); render(); } return; }
+  if (m.t === 'act') return onAct(id, m);
+  if (m.t === 'vote') return onVote(id, m);
+}
+function onJoin(id, m) {
+  const name = String(m.name || '').trim().slice(0, 18);
+  const av = HQ.AV[m.av] ? m.av : null;
+  if (!name || !av) return;
+  const p = P(id);
+  if (p) { p.name = name; p.av = av; }
+  else {
+    if (plist().length >= 12) return;
+    G.players[id] = { id, name, av, house: null, at: Date.now() };
+    SFX.join();
+  }
+  push(); render();
+  if (G.de.roles[id]) priv(id);
+}
+
+/* ================= SEÇMEN ŞAPKA ================= */
+function onSort(id, m) {
+  if (G.view !== 'sort' || G.sort.ph !== 'test') return;
+  const a = Array.isArray(m.a) ? m.a.slice(0, SORT_Q.length).map((h) => (HOUSES[h] ? h : null)) : [];
+  G.sort.ans[id] = { a, w: HOUSES[m.w] ? m.w : null, done: !!m.done && a.filter(Boolean).length === SORT_Q.length };
+  push(); render();
+}
+function sortStart() { G.sort = { ph: 'test', at: Date.now(), ans: {}, order: [], idx: -1, step: 'think', alloc: {} }; plist().forEach((p) => { p.house = null; }); push(true); render(); }
+function sortCeremony() {
+  const ids = plist().map((p) => p.id);
+  const sc = {}; ids.forEach((id) => { const a = G.sort.ans[id] || {}; sc[id] = scoresFor(a.a, a.w); });
+  G.sort.alloc = allocate(ids, sc);
+  const order = ids.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  G.sort.order = order; G.sort.idx = -1; G.sort.ph = 'ceremony';
+  ids.forEach((id) => { G.players[id].house = null; });
+  sortNext();
+}
+let thinkT = null;
+function sortNext() {
+  const s = G.sort; clearTimeout(thinkT);
+  if (s.step === 'think' && s.idx >= 0) return sortShow();
+  s.idx++;
+  if (s.idx >= s.order.length) { s.ph = 'done'; G.done.sort = true; push(true); render(); SFX.cup(); speak('Seçmen Şapka kararını verdi. Hogwarts’a hoş geldiniz.'); return; }
+  s.step = 'think'; push(true); render();
+  speak(pname(s.order[s.idx]) + '… Hmm. Zor. Çok zor.');
+  thinkT = setTimeout(sortShow, T.think);
+}
+function sortShow() {
+  const s = G.sort; clearTimeout(thinkT);
+  const id = s.order[s.idx]; if (!id) return;
+  s.step = 'show';
+  if (G.players[id]) G.players[id].house = s.alloc[id];
+  push(true); render(); SFX.reveal();
+  speak(HOUSES[s.alloc[id]].n + '!');
+}
+
+/* ================= KİM BU BÜYÜCÜ? ================= */
+let kbbTick = null;
+function kbbPick(id) { const k = G.kbb; k.cur = id; k.run = false; k.rem = T.kbb; k.out = false; push(true); render(); }
+function kbbStart() { const k = G.kbb; if (!k.cur) return; k.run = true; k.out = false; k.ends = Date.now() + k.rem; push(true); render(); runKbb(); }
+function kbbPause() { const k = G.kbb; if (!k.run) return; k.rem = Math.max(0, k.ends - Date.now()); k.run = false; push(true); render(); }
+function runKbb() {
+  clearInterval(kbbTick);
+  kbbTick = setInterval(() => {
+    const k = G.kbb; if (!k.run) { clearInterval(kbbTick); return; }
+    const left = k.ends - Date.now();
+    const el = $('#kbbt'); if (el) updTimer(el, left, T.kbb);
+    if (left <= 10000 && left > 0 && Math.floor(left / 1000) !== Math.floor((left + 250) / 1000)) SFX.tick();
+    if (left <= 0) { k.run = false; k.rem = 0; k.out = true; clearInterval(kbbTick); SFX.low(); push(true); render(); }
+  }, 250);
+}
+function kbbFound(hard) {
+  const k = G.kbb, id = k.cur; if (!id) return;
+  const att = (k.att[id] || 0) + 1;
+  const raw = PTS.kbb[Math.min(att, 3) - 1] + (hard ? PTS.kbbHard : 0);
+  const pts = awardPlayer(id, raw, 'kbb', 'Kim Bu Büyücü? · ' + pname(id) + ' buldu (' + att + '. sıra' + (hard ? ', zor kart' : '') + ')');
+  k.att[id] = 0; k.found[id] = (k.found[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false;
+  G.done.kbb = true;
+  flash(pts ? '+' + pts + ' · ' + HOUSES[P(id).house].n : pname(id) + ' buldu');
+  SFX.reveal(); push(true); kbbNext();
+}
+function kbbPass() { const k = G.kbb, id = k.cur; if (!id) return; k.att[id] = (k.att[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false; push(true); kbbNext(); }
+function kbbNext() {
+  const ids = plist().map((p) => p.id); if (!ids.length) return;
+  const i = ids.indexOf(G.kbb.cur);
+  kbbPick(ids[(i + 1) % ids.length]);
+}
+
+/* ================= İKSİR ================= */
+function potionClick(h) {
+  const r = G.potion.rank; const i = r.indexOf(h);
+  if (i >= 0) r.splice(i, 1); else r.push(h);
+  push(); render();
+}
+function potionAward() {
+  const r = G.potion.rank; if (!r.length) return;
+  G.ledger = G.ledger.filter((e) => e.game !== 'potion');
+  r.forEach((h, i) => awardHouse(h, PTS.potion[i] || 0, 'potion', 'İksir yarışması · ' + (i + 1) + '.'));
+  G.done.potion = true; SFX.reveal(); flash('İksir puanları Kupa’ya eklendi'); push(true); render();
+}
+
+/* ================= ÖLÜM YİYEN KİM? ================= */
+let deTick = null;
+function deSetup(nDE) { const gen = (G.de.gen || 0) + 1; G.de = deFresh(nDE || G.de.nDE || 2, gen); push(true); render(); }
+function deDeal() {
+  const ids = plist().map((p) => p.id);
+  if (ids.length < 4) return flash('En az 4 kişi gerekiyor');
+  const d = G.de; const nDE = Math.min(d.nDE, ids.length >= 6 ? 2 : 1);
+  d.roles = dealRoles(ids, nDE); d.alive = {}; ids.forEach((id) => { d.alive[id] = true; });
+  d.ready = {}; d.ph = 'deal'; d.night = 0; d.round = (d.round || 0) + 1; d.leg = {}; d.heal = null; d.healSelf = -9; d.winner = null; d.awarded = false; d.last = null; d.verdict = null;
+  push(true); privAll(); render();
+  speak('Roller dağıtıldı. Telefonunuza bakın, rolünüzü kimseye göstermeyin.');
+}
+const aliveIds = () => Object.keys(G.de.roles).filter((id) => G.de.alive[id]);
+const aliveOY = () => aliveIds().filter((id) => G.de.roles[id] === 'oy');
+function deNight() {
+  const d = G.de; d.ph = 'night'; d.night++; d.picks = {}; d.acts = {}; d.ends = Date.now() + T.night; d.verdict = null;
+  push(true); privAll(); render(); deTimer();
+  SFX.low(); speak('Gece çöktü. Hogwarts uyuyor. Herkes telefonuna baksın.');
+}
+function onAct(id, m) {
+  const d = G.de; if (G.view !== 'de' || d.ph !== 'night' || !d.alive[id]) return;
+  const role = d.roles[id]; const x = String(m.x || '');
+  if (x !== 'x' && !d.alive[x]) return;
+  if (role === 'oy') {
+    if (x === 'x' || d.roles[x] === 'oy') return;
+    d.picks[id] = x; d.acts[id] = x;
+    aliveOY().forEach(priv);
+  } else if (role === 'leg') {
+    if (d.acts[id] || x === id || x === 'x') return;
+    d.acts[id] = x; d.leg[d.night] = { id: x, oy: d.roles[x] === 'oy' }; priv(id);
+  } else if (role === 'sif') {
+    if (x === 'x') return;
+    if (x === id && d.healSelf === d.night - 1) return;
+    d.acts[id] = x; d.heal = x; priv(id);
+  } else { d.acts[id] = x; priv(id); }
+  push(); render();
+  if (nightReady()) setTimeout(() => { if (G.de.ph === 'night' && nightReady()) deMorning(); }, 1800 / SPEED);
+}
+function nightReady() {
+  const d = G.de; const al = aliveIds();
+  if (!al.every((id) => d.acts[id])) return false;
+  const ps = aliveOY().map((id) => d.picks[id]);
+  return ps.length === 0 || ps.every((p) => p && p === ps[0]);
+}
+function deMorning() {
+  const d = G.de; clearInterval(deTick);
+  const ps = aliveOY().map((id) => d.picks[id]).filter(Boolean);
+  let victim = null;
+  if (ps.length) victim = ps.every((p) => p === ps[0]) ? ps[0] : ps[Math.floor(Math.random() * ps.length)];
+  const heal = d.acts && aliveIds().find((id) => d.roles[id] === 'sif') ? d.heal : null;
+  const healer = aliveIds().find((id) => d.roles[id] === 'sif');
+  if (healer && d.acts[healer] === healer) d.healSelf = d.night;
+  const saved = !!victim && victim === heal;
+  if (victim && !saved) d.alive[victim] = false;
+  d.last = { night: d.night, victim: saved ? null : victim, saved, role: victim && !saved ? d.roles[victim] : null };
+  d.heal = null; d.ph = 'morning';
+  push(true); privAll(); render();
+  if (d.last.victim) { SFX.low(); speak('Sabah oldu. ' + pname(victim) + ' taşlaşmış olarak bulundu.'); }
+  else { SFX.reveal(); speak('Sabah oldu. Bu gece kimse zarar görmedi.'); }
+  setTimeout(() => deCheckWin(), 10);
+}
+function deCheckWin() {
+  const d = G.de; const oy = aliveOY().length, rest = aliveIds().length - oy;
+  let w = null; if (oy === 0) w = 'hg'; else if (oy >= rest) w = 'oy';
+  if (w) { d.winner = w; push(true); render(); }
+  return w;
+}
+function deDay() { const d = G.de; d.ph = 'day'; d.ends = Date.now() + T.day; push(true); render(); deTimer(); speak('Tartışma başladı. Aranızdaki Ölüm Yiyenleri bulun.'); }
+function deVote() { const d = G.de; d.ph = 'vote'; d.votes = {}; d.ends = Date.now() + T.vote; push(true); privAll(); render(); deTimer(); speak('Oylama başladı. Telefonunuzdan oyunuzu verin.'); }
+function onVote(id, m) {
+  const d = G.de; if (G.view !== 'de' || d.ph !== 'vote' || !d.alive[id]) return;
+  const x = String(m.x || ''); if (x !== 'x' && (!d.alive[x] || x === id)) return;
+  d.votes[id] = x; priv(id); push(); render();
+  if (aliveIds().every((a) => d.votes[a])) setTimeout(() => { if (G.de.ph === 'vote' && aliveIds().every((a) => G.de.votes[a])) deVerdict(); }, 1500 / SPEED);
+}
+function deVerdict() {
+  const d = G.de; clearInterval(deTick);
+  const counts = {}; Object.values(d.votes).forEach((x) => { if (x && x !== 'x') counts[x] = (counts[x] || 0) + 1; });
+  const max = Math.max(0, ...Object.values(counts));
+  const top = Object.keys(counts).filter((k) => counts[k] === max);
+  let ex = null; if (max > 0 && top.length === 1) ex = top[0];
+  if (ex) d.alive[ex] = false;
+  d.verdict = { counts, ex, role: ex ? d.roles[ex] : null, tie: max > 0 && top.length > 1, none: max === 0 };
+  d.ph = 'verdict'; push(true); privAll(); render();
+  if (ex) { SFX.low(); speak(pname(ex) + ' Azkaban’a gönderildi.'); }
+  else speak(d.verdict.tie ? 'Oylar eşit. Bugün kimse Azkaban’a gitmedi.' : 'Kimse oy almadı.');
+  deCheckWin();
+}
+function deEnd() {
+  const d = G.de; if (!d.winner) return;
+  d.ph = 'end';
+  if (!d.awarded) {
+    Object.keys(d.roles).forEach((id) => {
+      const side = d.roles[id] === 'oy' ? 'oy' : 'hg';
+      let raw = 0; if (side === d.winner) raw += side === 'oy' ? PTS.deWinOY : PTS.deWin;
+      if (d.alive[id]) raw += PTS.deAlive;
+      if (raw) awardPlayer(id, raw, 'de', 'Ölüm Yiyen Kim? · ' + d.round + '. tur · ' + pname(id));
+    });
+    d.awarded = true; G.done.de = true;
+  }
+  push(true); privAll(); render(); SFX.cup();
+  speak(d.winner === 'oy' ? 'Karanlık kazandı. Ölüm Yiyenler Hogwarts’ı ele geçirdi.' : 'Hogwarts kazandı. Bütün Ölüm Yiyenler Azkaban’da.');
+}
+function deTimer() {
+  clearInterval(deTick);
+  deTick = setInterval(() => {
+    const d = G.de; if (!['night', 'day', 'vote'].includes(d.ph)) { clearInterval(deTick); return; }
+    const left = d.ends - Date.now();
+    const el = $('#det'); if (el) updTimer(el, left, T[d.ph]);
+    if (left <= 0) {
+      clearInterval(deTick);
+      if (d.ph === 'night') deMorning();
+      else if (d.ph === 'vote') deVerdict();
+      else { SFX.end(); render(); }
+    }
+  }, 250);
+}
+
+/* ================= EV KUPASI ================= */
+function cupOrder() { const t = totals(); return activeHouses().sort((a, b) => t[b] - t[a]); }
+function cupReveal() { G.cup.ph = 'reveal'; G.cup.step = 0; push(true); render(); speak('Ev Kupası sahibini bulmak üzere.'); }
+function cupStep() {
+  const n = cupOrder().length; if (G.cup.step >= n) return;
+  G.cup.step++; push(true); render();
+  const ord = cupOrder(); const k = ord[n - G.cup.step];
+  if (G.cup.step === n) { SFX.cup(); speak('Ve bu yılın Ev Kupası… ' + HOUSES[k].n + '!'); G.done.cup = true; save(); }
+  else { SFX.reveal(); speak((n - G.cup.step + 1) + '. sırada, ' + HOUSES[k].n + '.'); }
+}
+
+/* ================= QUIZ ================= */
+function openQuiz() {
+  G.quizRoom = roomCode(); G.view = 'quiz'; push(true); render();
+  const u = new URL('../quiz/tv.html', location.href);
+  u.searchParams.set('oda', G.quizRoom);
+  u.searchParams.set('donus', '../oyunlar/tv.html');
+  if (brokerIdx > 0) u.searchParams.set('b', brokerIdx);
+  if (override) u.searchParams.set('broker', override);
+  setTimeout(() => { location.href = u.toString(); }, 1500);
+}
+function quizResult() {
+  const r = store.get('hq-result');
+  if (!r || !Array.isArray(r.ranking) || !r.ranking.length || r.at <= (G.quizImported || 0)) return null;
+  return r;
+}
+
+/* ---------- ekranlar ---------- */
+const screen = $('#screen'), controls = $('#controls');
+function go(view) { G.view = view; if (view === 'de' && G.de.ph === 'idle') {} push(true); render(); }
+
+function topline(title, sub) {
+  return '<div class="topline"><div class="brand"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub || '') + '</span></div>' +
+    '<button class="btn ghost home" data-a="home">Ana ekran</button></div>';
+}
+
+const TILES = [
+  { k: 'sort', t: '11:00', n: 'Seçmen Şapka', d: 'Herkes binasına ayrılır' },
+  { k: 'kbb', t: '14:00', n: 'Kim Bu Büyücü?', d: 'Alındaki isim, evet ya da hayır' },
+  { k: 'quiz', t: '17:00', n: 'Bilgi Yarışması', d: 'Sorular TV’de, cevaplar telefonda' },
+  { k: 'potion', t: '17:40', n: 'İksir Yarışması', d: 'Kör tadım, binalar yarışır' },
+  { k: 'de', t: '19:00', n: 'Ölüm Yiyen Kim?', d: 'Aramızdaki hainleri bul' },
+  { k: 'cup', t: '19:50', n: 'Ev Kupası', d: 'Kazanan bina açıklanır' }
+];
+function tileStatus(k) {
+  if (k === 'sort') return G.done.sort ? 'Binalar belli' : '';
+  if (k === 'cup') return G.done.cup ? 'Kupa verildi' : '';
+  const t = gameTotal(k); return t ? '+' + t + ' puan dağıtıldı' : '';
+}
+function vHub() {
+  const ps = plist(); const t = totals(); const s = sizes(); const sorted = ps.some((p) => p.house);
+  const qr = quizResult();
+  const tiles = TILES.map((x, i) => {
+    const st = tileStatus(x.k);
+    return '<button class="tile' + (st ? ' done' : '') + '" data-go="' + x.k + '"><span class="tk"><span class="num">' + x.t + '</span><kbd>' + (i + 1) + '</kbd></span><span class="tn">' + esc(x.n) + '</span><span class="td">' + esc(x.d) + '</span>' +
+      (st ? '<span class="ts">' + esc(st) + '</span>' : '') + '</button>';
+  }).join('');
+  const houses = sorted ? '<div class="hstrip">' + HK.map((k) => {
+    const mem = ps.filter((p) => p.house === k);
+    return '<div class="hcell' + (mem.length ? '' : ' off') + '" style="--hc:' + HOUSES[k].c + ';--hm:' + HOUSES[k].m + '">' + crest(k, 'sm') +
+      '<div class="hn"><b>' + HOUSES[k].n + '</b><span class="mem">' + (mem.length ? mem.map((p) => '<span class="mav" title="' + esc(p.name) + '">' + avatar(p.av) + '</span>').join('') + (s[k] === 1 ? '<em>×2</em>' : '') : 'Bu yıl boş') + '</span></div>' +
+      '<div class="hp num">' + (mem.length ? t[k] : '') + '</div></div>';
+  }).join('') + '</div>'
+    : '<div class="hstrip pre"><div class="seats">' + (ps.length ? ps.map((p) => '<div class="seat"><div class="avw">' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') : '<span class="muted">Henüz kimse katılmadı. QR’ı okutan herkes burada görünür.</span>') + '</div><div class="pre-note">Binalar Seçmen Şapka töreninde belli olacak</div></div>';
+  return '<div class="hub-wrap">' +
+    '<div class="topline"><div class="brand"><span class="t">Hogwarts’a Dönüş</span><span class="s">Oyun Salonu</span></div><span class="eyebrow">25 Aralık · İstanbul</span></div>' +
+    '<div class="hub-main"><div class="hub-left"><h1>Bugünün <em>oyunları</em></h1><div class="tiles">' + tiles + '</div>' +
+    (qr ? '<button class="notice" data-a="quizimport"><b>Bilgi Yarışması bitti.</b> Sonuçları Ev Kupası’na eklemek için dokun.</button>' : '') + '</div>' +
+    '<aside class="qrcard"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>' +
+    '<span class="eyebrow">Telefonunla katıl</span><div class="qr">' + qrSVG(joinUrl()) + '</div>' +
+    '<div class="code"><span class="eyebrow">Oda</span><b>' + esc(G.room) + '</b></div><div class="url">' + esc(joinUrl().replace(/^https?:\/\//, '').replace(/\?.*$/, '')) + '</div></aside></div>' +
+    houses + '</div>';
+}
+
+/* Seçmen Şapka ekranları */
+function vSort() {
+  const s = G.sort, ps = plist();
+  if (s.ph === 'idle') {
+    return topline('Seçmen Şapka', 'Tören') + '<div class="intro">' +
+      '<div class="intro-l"><span class="eyebrow">11:00 · Gün başlıyor</span><h1>Şapka <em>dinliyor</em></h1>' +
+      '<p class="lede">Herkes telefonunda sekiz kısa soruyu cevaplar. Sonra Şapka, tek tek, herkesi binasına gönderir. Dört bina da açılır; kimin nereye düşeceğini cevaplar belirler.</p>' +
+      '<ol class="steps"><li>QR’ı okutup katılın</li><li>Telefondaki soruları dürüstçe cevaplayın</li><li>Tören başlayınca ekrana bakın</li></ol></div>' +
+      '<div class="intro-r">' + crestRow() + '</div></div>' + rosterBar();
+  }
+  if (s.ph === 'test') {
+    const done = ps.filter((p) => s.ans[p.id] && s.ans[p.id].done).length;
+    return topline('Seçmen Şapka', 'Sorular') + '<div class="sort-test"><h2 class="serif">Şapka <em>düşüncelerinizi</em> okuyor</h2><p class="lede">Telefonundaki soruları cevapla. Herkes bitirince tören başlar.</p>' +
+      '<div class="prog-list">' + ps.map((p) => { const a = s.ans[p.id]; const n = a ? (a.a || []).filter(Boolean).length + (a.done ? 1 : 0) : 0; const tot = SORT_Q.length + 1;
+        return '<div class="pl' + (a && a.done ? ' ok' : '') + '"><span class="avw">' + avatar(p.av) + '</span><span class="nm">' + esc(p.name) + '</span><span class="bar"><i style="transform:scaleX(' + (n / tot) + ')"></i></span><span class="st">' + (a && a.done ? 'Hazır' : n + '/' + tot) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="count-line"><b class="num">' + done + '</b> / ' + ps.length + ' hazır</div></div>';
+  }
+  if (s.ph === 'ceremony') {
+    const id = s.order[s.idx]; const p = P(id) || { name: '?', av: 'asa' };
+    const h = s.step === 'show' ? s.alloc[id] : null;
+    const left = s.order.length - s.idx - 1;
+    if (!h) return '<div class="cer think"><div class="cer-av">' + avatar(p.av) + '</div><div class="cer-name serif">' + esc(p.name) + '</div>' +
+      '<div class="whisper" aria-hidden="true">' + HK.map((k) => '<span>' + HOUSES[k].n + '</span>').join('') + '</div><p class="lede">Şapka düşünüyor…</p></div>' + cerFoot(left);
+    const H = HOUSES[h];
+    return '<div class="cer show" style="--hc:' + H.c + ';--hc2:' + H.c2 + ';--hm:' + H.m + '">' + crest(h, 'xl') +
+      '<div class="cer-house serif">' + H.n + '</div><div class="cer-trait eyebrow">' + H.trait + '</div>' +
+      '<div class="cer-who"><span class="avw">' + avatar(p.av) + '</span>' + esc(p.name) + '</div></div>' + cerFoot(left);
+  }
+  // done
+  const t = sizes();
+  return topline('Seçmen Şapka', 'Karar verildi') + '<div class="sorted"><h2 class="serif">Hogwarts’a <em>hoş geldiniz</em></h2><div class="hcols">' +
+    HK.map((k) => '<div class="hcol' + (t[k] ? '' : ' off') + '" style="--hc:' + HOUSES[k].c + '">' + crest(k, 'md') + '<b class="serif">' + HOUSES[k].n + '</b>' +
+      (t[k] ? ps.filter((p) => p.house === k).map((p) => '<div class="m"><span class="avw">' + avatar(p.av) + '</span>' + esc(p.name) + '</div>').join('') + (t[k] === 1 ? '<em class="x2">Tek kişi · puanları ×2</em>' : '') : '<span class="muted">Bu yıl boş</span>') + '</div>').join('') + '</div></div>';
+}
+function cerFoot(left) { return '<div class="cer-foot eyebrow">' + (left > 0 ? 'Sırada ' + left + ' kişi daha' : 'Son öğrenci') + '</div>'; }
+function crestRow() { return '<div class="crest-row">' + HK.map((k) => '<div>' + crest(k, 'md') + '<span>' + HOUSES[k].n + '</span></div>').join('') + '</div>'; }
+function rosterBar() {
+  const ps = plist();
+  return '<div class="roster"><div class="count"><b class="num">' + ps.length + '</b><span class="eyebrow">katıldı</span></div><div class="seats">' +
+    ps.map((p) => '<div class="seat"><div class="avw">' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') +
+    '</div><div class="mini-qr" title="Katılmak için">' + qrSVG(joinUrl()) + '<span class="num">' + esc(G.room) + '</span></div></div>';
+}
+
+/* Kim Bu Büyücü? */
+function vKbb() {
+  const k = G.kbb, ps = plist();
+  const cur = k.cur && P(k.cur);
+  const side = '<div class="kbb-list">' + ps.map((p) => '<button class="kl' + (p.id === k.cur ? ' on' : '') + '" data-kbb="' + p.id + '"><span class="avw">' + avatar(p.av) + '</span><span class="nm">' + esc(p.name) + '</span>' +
+    (p.house ? crest(p.house, 'xs') : '') + '<span class="kst">' + (k.found[p.id] ? '<b>' + k.found[p.id] + '</b> buldu' : '') + (k.att[p.id] ? ' · ' + (k.att[p.id] + 1) + '. sıra' : '') + '</span></button>').join('') + '</div>';
+  let center;
+  if (!cur) center = '<div class="kbb-c"><span class="eyebrow">Kim Bu Büyücü?</span><h2 class="serif">Kim başlıyor?</h2><p class="lede">Soldan ilk soran kişiyi seç. Herkesin alnında bir karakter kartı olmalı.</p>' +
+    '<ul class="rules"><li>Sırası gelen 2 dakika boyunca evet/hayır soruları sorar.</li><li>Bina arkadaşın ipucu veremez.</li><li>İlk sırada bulursan 30, ikincide 20, sonra 10 puan. Zor kart +10.</li></ul></div>';
+  else {
+    const att = (k.att[cur.id] || 0) + 1;
+    const rem = k.run ? k.ends - Date.now() : k.rem;
+    center = '<div class="kbb-c"><span class="eyebrow">' + att + '. sırası · bulursa ' + PTS.kbb[Math.min(att, 3) - 1] + ' puan</span>' +
+      '<div class="kbb-who"><span class="avw">' + avatar(cur.av) + '</span><span class="serif">' + esc(cur.name) + '</span></div>' +
+      '<div class="ring big' + (k.out ? ' out' : '') + '" id="kbbt">' + ringSVG() + '<b class="num">' + fmt(rem) + '</b></div>' +
+      (k.out ? '<p class="lede">Süre doldu. Kart başında kalır, sonraki turda devam eder.</p>' : '') +
+      '<div class="kbb-act">' + (k.out ? '' : k.run ? '<button class="btn" data-a="kbbpause">Duraklat</button>' : '<button class="btn primary" data-a="kbbstart">' + (k.rem < T.kbb ? 'Devam' : 'Süreyi başlat') + ' <kbd>Boşluk</kbd></button>') +
+      '<button class="btn primary" data-a="kbbfound">Buldu <kbd>B</kbd></button><button class="btn" data-a="kbbhard">Zor kart, buldu <kbd>Z</kbd></button>' +
+      '<button class="btn" data-a="kbbpass">Bulamadı, sıradaki <kbd>→</kbd></button></div></div>';
+  }
+  return topline('Kim Bu Büyücü?', 'Hazırlık arası') + '<div class="kbb">' + side + center + '</div>';
+}
+
+/* İksir */
+function vPotion() {
+  const hs = activeHouses().length ? activeHouses() : HK;
+  const r = G.potion.rank;
+  return topline('İksir Yarışması', 'Kör tadım') + '<div class="potion"><h2 class="serif">Hangi iksir <em>kazandı?</em></h2>' +
+    '<p class="lede">Her bina aynı iksiri yapar, bardaklar karıştırılır, herkes gizlice oy verir. Sonucu buraya birinciden başlayarak işaretle.</p>' +
+    '<div class="pot-row">' + hs.map((k) => { const i = r.indexOf(k); return '<button class="pot' + (i >= 0 ? ' on' : '') + '" data-pot="' + k + '" style="--hc:' + HOUSES[k].c + '">' + crest(k, 'md') + '<b>' + HOUSES[k].n + '</b>' +
+      '<span class="place">' + (i >= 0 ? '<span class="num">' + (i + 1) + '.</span> · ' + (PTS.potion[i] || 0) + ' puan' : 'Sıra ver') + '</span></button>'; }).join('') + '</div>' +
+    '<div class="row-actions"><button class="btn" data-a="potreset">Sıfırla</button><button class="btn primary" data-a="potaward"' + (r.length ? '' : ' disabled') + '>Puanları Kupa’ya ekle</button></div>' +
+    (gameTotal('potion') ? '<p class="muted center">Puanlar eklendi. Değiştirirsen eski iksir puanlarının yerine geçer.</p>' : '') + '</div>';
+}
+
+/* Ölüm Yiyen */
+function vDe() {
+  const d = G.de, ps = plist();
+  const head = topline('Ölüm Yiyen Kim?', d.night ? (d.ph === 'night' ? d.night + '. gece' : d.night + '. gün') : '');
+  if (d.ph === 'idle') {
+    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">19:00 · Dizi öncesi</span><h1>Aramızda <em>biri</em> var</h1>' +
+      '<p class="lede">Anlatıcı telefonlar. Gece herkes telefonuna bakar ve bir seçim yapar, kimin ne yaptığı belli olmaz. Gündüz tartışılır, oylanır. Ölüm Yiyenler Azkaban’a gidene ya da Hogwarts’ı ele geçirene kadar sürer.</p>' +
+      '<div class="setting">Ölüm Yiyen sayısı <button class="seg' + (d.nDE === 1 ? ' on' : '') + '" data-nde="1">1</button><button class="seg' + (d.nDE === 2 ? ' on' : '') + '" data-nde="2">2</button>' +
+      '<span class="muted">' + (ps.length < 6 && d.nDE === 2 ? '6 kişiden azsa 1 olur' : '') + '</span></div></div>' +
+      '<div class="intro-r"><table class="roles">' + ['oy', 'leg', 'sif', 'ogr'].map((r) => '<tr><th class="serif">' + ROLES[r].n + '</th><td>' + ROLES[r].d + '</td></tr>').join('') + '</table>' +
+      '<p class="muted">Kazanan taraf kişi başı ' + PTS.deWin + ' puan (Ölüm Yiyenler ' + PTS.deWinOY + '), sona kadar ayakta kalan +' + PTS.deAlive + '.</p></div></div>' + rosterBar();
+  }
+  const circle = deCircle();
+  if (d.ph === 'deal') {
+    const n = Object.keys(d.roles).length, r = Object.keys(d.ready).length;
+    return head + '<div class="de-c"><div class="de-l"><span class="eyebrow">Roller dağıtıldı</span><h2 class="serif">Telefonuna bak. <em>Kimseye gösterme.</em></h2><p class="lede">Rolünü gördüğünde telefonda “Gördüm”e dokun.</p><div class="count-line"><b class="num">' + r + '</b> / ' + n + ' hazır</div></div>' + circle + '</div>';
+  }
+  if (d.ph === 'night') {
+    const al = aliveIds(); const n = al.filter((id) => d.acts[id]).length;
+    return '<div class="de-night"><div class="moon"></div><span class="eyebrow">' + d.night + '. gece</span><h2 class="serif">Hogwarts uyuyor</h2><p class="lede">Herkes telefonuna baksın ve seçimini yapsın.</p>' +
+      '<div class="ring" id="det">' + ringSVG() + '<b class="num">' + fmt(d.ends - Date.now()) + '</b></div><div class="count-line"><b class="num">' + n + '</b> / ' + al.length + ' seçim yaptı</div></div>';
+  }
+  if (d.ph === 'morning') {
+    const L = d.last || {}; const v = L.victim && P(L.victim);
+    return head + '<div class="de-c"><div class="de-l"><span class="eyebrow">Sabah oldu</span>' +
+      (v ? '<h2 class="serif"><em>' + esc(v.name) + '</em> taşlaşmış olarak bulundu.</h2><p class="lede">' + esc(v.name) + ' bir ' + ROLES[L.role].n + ' idi. Artık oyunda değil; konuşmadan izlemeye devam eder.</p>'
+        : '<h2 class="serif">Bu gece <em>kimse</em> zarar görmedi.</h2><p class="lede">' + (L.saved ? 'Şifacı doğru kişiyi korudu.' : 'Ölüm Yiyenler kimseyi seçmedi.') + '</p>') +
+      (d.winner ? winBanner() : '') + '</div>' + circle + '</div>';
+  }
+  if (d.ph === 'day') {
+    return head + '<div class="de-c"><div class="de-l"><span class="eyebrow">Gündüz · tartışma</span><h2 class="serif">Kimden <em>şüpheleniyorsunuz?</em></h2><p class="lede">Ölüm Yiyenler de aranızda konuşuyor. Süre bitince oylamaya geçilir.</p>' +
+      '<div class="ring big" id="det">' + ringSVG() + '<b class="num">' + fmt(d.ends - Date.now()) + '</b></div></div>' + circle + '</div>';
+  }
+  if (d.ph === 'vote') {
+    const al = aliveIds(); const n = al.filter((id) => d.votes[id]).length;
+    return head + '<div class="de-c"><div class="de-l"><span class="eyebrow">Oylama</span><h2 class="serif">Kim <em>Azkaban’a</em> gidecek?</h2><p class="lede">Telefonundan oy ver. Oylar gizli; sonunda sadece sayılar görünür. Eşitlikte kimse gitmez.</p>' +
+      '<div class="ring" id="det">' + ringSVG() + '<b class="num">' + fmt(d.ends - Date.now()) + '</b></div><div class="count-line"><b class="num">' + n + '</b> / ' + al.length + ' oy verdi</div></div>' + circle + '</div>';
+  }
+  if (d.ph === 'verdict') {
+    const V = d.verdict || {}; const ex = V.ex && P(V.ex);
+    const rows = Object.keys(V.counts || {}).sort((a, b) => V.counts[b] - V.counts[a]).map((id) => '<div class="vrow' + (id === V.ex ? ' ex' : '') + '"><span class="avw">' + avatar((P(id) || {}).av) + '</span><span class="nm">' + esc(pname(id)) + '</span><span class="vb"><i style="width:' + (V.counts[id] * 2.2) + 'em"></i></span><b class="num">' + V.counts[id] + '</b></div>').join('');
+    return head + '<div class="de-c"><div class="de-l"><span class="eyebrow">Oylar sayıldı</span>' +
+      (ex ? '<h2 class="serif"><em>' + esc(ex.name) + '</em> Azkaban’a gönderildi.</h2><p class="lede reveal-role">' + esc(ex.name) + ' bir <b>' + ROLES[V.role].n + '</b> idi.</p>'
+        : '<h2 class="serif">' + (V.tie ? 'Oylar <em>eşit</em>.' : 'Kimse oy <em>almadı</em>.') + '</h2><p class="lede">Bugün kimse Azkaban’a gitmedi.</p>') +
+      '<div class="votes">' + rows + '</div>' + (d.winner ? winBanner() : '') + '</div>' + circle + '</div>';
+  }
+  if (d.ph === 'end') {
+    const W = d.winner;
+    return head + '<div class="de-end ' + W + '"><span class="eyebrow">Oyun bitti</span><h2 class="serif">' + (W === 'oy' ? '<em>Karanlık</em> kazandı' : '<em>Hogwarts</em> kazandı') + '</h2>' +
+      '<div class="reveal-all">' + Object.keys(d.roles).map((id) => { const p = P(id) || {}; return '<div class="ra' + (d.roles[id] === 'oy' ? ' oy' : '') + (d.alive[id] ? '' : ' dead') + '"><span class="avw">' + avatar(p.av) + '</span><b>' + esc(p.name || '?') + '</b><span>' + ROLES[d.roles[id]].n + '</span></div>'; }).join('') + '</div>' +
+      '<p class="muted">Puanlar Ev Kupası’na eklendi.</p></div>';
+  }
+  return head;
+}
+function winBanner() { return '<div class="winb">' + (G.de.winner === 'oy' ? 'Ölüm Yiyenler kazandı.' : 'Bütün Ölüm Yiyenler yakalandı.') + '</div>'; }
+function deCircle() {
+  const d = G.de; const ids = Object.keys(d.roles);
+  return '<div class="de-circle">' + ids.map((id, i) => {
+    const p = P(id) || {}; const a = (i / ids.length) * Math.PI * 2 - Math.PI / 2;
+    const dead = !d.alive[id];
+    const tag = dead ? (d.verdict && d.verdict.ex === id ? 'Azkaban' : 'Taşlaştı') : (d.ph === 'deal' && d.ready[id] ? 'Hazır' : d.ph === 'vote' && d.votes[id] ? 'Oy verdi' : '');
+    return '<div class="dp' + (dead ? ' dead' : '') + '" style="left:' + (50 + 40 * Math.cos(a)) + '%;top:' + (50 + 40 * Math.sin(a)) + '%"><span class="avw">' + avatar(p.av) + '</span><span class="nm">' + esc(p.name || '?') + '</span>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+
+/* Ev Kupası */
+function vCup() {
+  const t = totals(), ord = cupOrder(), max = Math.max(100, ...ord.map((k) => t[k]));
+  const ps = plist();
+  if (G.cup.ph === 'reveal') {
+    const n = ord.length, step = G.cup.step;
+    const shown = ord.slice(n - step);
+    const winner = step === n ? ord[0] : null;
+    if (winner) {
+      const H = HOUSES[winner];
+      return '<div class="cup-win" style="--hc:' + H.c + ';--hc2:' + H.c2 + ';--hm:' + H.m + '">' +
+        '<span class="eyebrow">Ev Kupası</span>' + crest(winner, 'xl') + '<div class="cer-house serif">' + H.n + '</div><div class="num big-pts">' + t[winner] + ' puan</div>' +
+        '<div class="cer-who">' + ps.filter((p) => p.house === winner).map((p) => '<span class="avw">' + avatar(p.av) + '</span>' + esc(p.name)).join(' ') + '</div>' +
+        '<div class="cup-rest">' + ord.slice(1).map((k, i) => '<span>' + (i + 2) + '. ' + HOUSES[k].n + ' <b class="num">' + t[k] + '</b></span>').join('') + '</div></div>';
+    }
+    return topline('Ev Kupası', 'Açılıyor') + '<div class="cup-reveal"><h2 class="serif">Ve bu yılın <em>Ev Kupası</em>…</h2><div class="slots">' +
+      ord.map((k, i) => { const vis = shown.includes(k); return '<div class="slot' + (vis ? ' on' : '') + '"><span class="num pl">' + (i + 1) + '.</span>' + (vis ? crest(k, 'sm') + '<b>' + HOUSES[k].n + '</b><span class="num">' + t[k] + '</span>' : '<span class="q">?</span>') + '</div>'; }).join('') +
+      '</div><p class="muted">Sondan başa doğru açılır. Devam etmek için boşluk tuşu.</p></div>';
+  }
+  const qr = quizResult();
+  return topline('Ev Kupası', 'Canlı puan durumu') + '<div class="cup"><div class="vessels">' + ord.map((k, i) => {
+    const H = HOUSES[k]; const mem = ps.filter((p) => p.house === k);
+    return '<div class="ves" style="--hc:' + H.c + ';--hc2:' + H.c2 + ';--hm:' + H.m + '">' + crest(k, 'sm') + '<b class="vn">' + H.n + '</b>' +
+      '<div class="tube"><i style="height:' + Math.max(2, (t[k] / max) * 100) + '%"></i><span class="num">' + t[k] + '</span></div>' +
+      '<div class="mem">' + mem.map((p) => '<span class="mav" title="' + esc(p.name) + '">' + avatar(p.av) + '</span>').join('') + (mem.length === 1 ? '<em>×2</em>' : '') + '</div>' +
+      '<div class="prof"><button class="pm" data-prof="' + k + '" data-v="-1" aria-label="' + H.n + ' eksi 10">−10</button><button class="pm" data-prof="' + k + '" data-v="1" aria-label="' + H.n + ' artı 10">+10</button></div></div>';
+  }).join('') + '</div>' +
+  '<aside class="ledger"><span class="eyebrow">Son puanlar</span>' + (qr ? '<button class="notice" data-a="quizimport"><b>Quiz sonucu hazır.</b> Eklemek için dokun.</button>' : '') +
+    '<ul>' + G.ledger.slice().reverse().slice(0, 9).map((e) => '<li><span class="dot" style="background:' + HOUSES[e.h].c2 + '"></span><span class="lb">' + esc(e.label) + '</span><b class="num' + (e.pts < 0 ? ' neg' : '') + '">' + (e.pts > 0 ? '+' : '') + e.pts + '</b><button class="x" data-del="' + e.k + '" aria-label="Sil">×</button></li>').join('') +
+    (G.ledger.length ? '' : '<li class="muted">Henüz puan yok.</li>') + '</ul><p class="muted small">Profesör puanı: binanın altındaki ±10.</p></aside></div>';
+}
+
+function vQuiz() {
+  return '<div class="cer"><span class="eyebrow">Bilgi Yarışması</span><h2 class="serif">Yarışma <em>açılıyor</em>…</h2><p class="lede">Telefonlar kendiliğinden yarışmaya geçer.</p></div>';
+}
+
+/* ---------- çizim ---------- */
+let lastView = '';
+function render() {
+  document.body.dataset.view = G.view;
+  const fn = { hub: vHub, sort: vSort, kbb: vKbb, potion: vPotion, de: vDe, cup: vCup, quiz: vQuiz }[G.view] || vHub;
+  screen.innerHTML = fn();
+  renderFx();
+  if (lastView !== G.view) { screen.style.animation = 'none'; void screen.offsetWidth; screen.style.animation = ''; lastView = G.view; }
+  renderControls();
+}
+/* Bina rengi ve kıvılcımlar ekranın dışında, tam sayfa */
+let fxKey = '';
+function renderFx() {
+  const fx = $('#fx'); let h = null, sparks = false;
+  if (G.view === 'sort' && G.sort.ph === 'ceremony' && G.sort.step === 'show') h = G.sort.alloc[G.sort.order[G.sort.idx]];
+  if (G.view === 'cup' && G.cup.ph === 'reveal' && G.cup.step >= cupOrder().length && cupOrder().length) { h = cupOrder()[0]; sparks = true; }
+  const key = h ? h + sparks + G.sort.idx : '';
+  if (key === fxKey) return; fxKey = key;
+  if (!h) { fx.innerHTML = ''; return; }
+  const H = HOUSES[h];
+  fx.innerHTML = '<div class="wash" style="--hc:' + H.c + ';--hc2:' + H.c2 + '"></div>' + (sparks ? '<div class="sparks">' + '<i></i>'.repeat(24) + '</div>' : '');
+}
+function renderControls() {
+  let b = '';
+  const s = G.sort, d = G.de;
+  if (G.view === 'hub') b = '<button class="btn" data-a="players">Oyuncular</button><button class="btn" data-a="full">Tam ekran <kbd>F</kbd></button>';
+  if (G.view === 'sort') {
+    if (s.ph === 'idle') b = '<button class="btn primary" data-a="sortstart"' + (plist().length >= 2 ? '' : ' disabled') + '>Testi başlat</button>';
+    if (s.ph === 'test') { const all = plist().every((p) => s.ans[p.id] && s.ans[p.id].done); b = '<button class="btn" data-a="sortstart">Baştan</button><button class="btn primary' + (all ? ' glow' : '') + '" data-a="sortcer">Töreni başlat</button>'; }
+    if (s.ph === 'ceremony') b = '<button class="btn primary" data-a="sortnext">' + (s.step === 'think' ? 'Açıkla' : s.idx + 1 >= s.order.length ? 'Bitir' : 'Sıradaki') + ' <kbd>Boşluk</kbd></button>';
+    if (s.ph === 'done') b = '<button class="btn" data-a="sortstart">Testi yeniden yap</button><button class="btn primary" data-a="home">Ana ekran</button>';
+  }
+  if (G.view === 'kbb') b = G.kbb.cur ? '<button class="btn" data-a="kbbnext">Sıradaki kişi</button>' : '';
+  if (G.view === 'de') {
+    const voice = '<button class="btn" data-a="voice">Anlatıcı sesi: ' + (G.voice ? (trVoice ? 'açık' : 'cihazda yok') : 'kapalı') + '</button>';
+    if (d.ph === 'idle') b = voice + '<button class="btn primary" data-a="dedeal"' + (plist().length >= 4 ? '' : ' disabled') + '>Rolleri dağıt</button>';
+    if (d.ph === 'deal') b = '<button class="btn" data-a="dedeal">Yeniden dağıt</button><button class="btn primary' + (Object.keys(d.ready).length === Object.keys(d.roles).length ? ' glow' : '') + '" data-a="denight">Geceyi başlat</button>';
+    if (d.ph === 'night') b = voice + '<button class="btn" data-a="demorning">Sabahı getir</button>';
+    if (d.ph === 'morning') b = voice + (d.winner ? '<button class="btn primary glow" data-a="deend">Sonucu göster</button>' : '<button class="btn primary" data-a="deday">Tartışmaya geç</button>');
+    if (d.ph === 'day') b = voice + '<button class="btn primary" data-a="devote">Oylamaya geç</button>';
+    if (d.ph === 'vote') b = voice + '<button class="btn primary" data-a="deverdict">Oylamayı bitir</button>';
+    if (d.ph === 'verdict') b = voice + (d.winner ? '<button class="btn primary glow" data-a="deend">Sonucu göster</button>' : '<button class="btn primary" data-a="denight">Geceye geç</button>');
+    if (d.ph === 'end') b = '<button class="btn" data-a="desetup">Yeni tur</button><button class="btn primary" data-a="cupgo">Ev Kupası’na bak</button>';
+    if (d.ph !== 'idle' && d.ph !== 'end') b = '<button class="btn ghost" data-a="deabort">Oyunu bitir</button>' + b;
+  }
+  if (G.view === 'cup') {
+    if (G.cup.ph === 'live') b = '<button class="btn primary" data-a="cupreveal"' + (activeHouses().length ? '' : ' disabled') + '>Kupayı aç</button>';
+    else b = '<button class="btn" data-a="cuplive">Puan tablosuna dön</button>' + (G.cup.step < cupOrder().length ? '<button class="btn primary" data-a="cupstep">Sıradakini aç <kbd>Boşluk</kbd></button>' : '');
+  }
+  controls.innerHTML = b;
+}
+
+/* sayaç halkası */
+function ringSVG() { return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="46"/><circle class="fg" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>'; }
+function fmt(ms) { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function updTimer(el, left, total) {
+  const b = el.querySelector('b'); if (b) b.textContent = fmt(left);
+  const fg = el.querySelector('.fg'); if (fg) fg.style.strokeDashoffset = String(100 - Math.max(0, Math.min(1, left / total)) * 100);
+  el.classList.toggle('low', left < 10000);
+}
+setInterval(() => {
+  const el = $('#det'); if (el && ['night', 'day', 'vote'].includes(G.de.ph)) updTimer(el, G.de.ends - Date.now(), T[G.de.ph]);
+}, 500);
+new MutationObserver(() => {
+  const k = $('#kbbt'); if (k) updTimer(k, G.kbb.run ? G.kbb.ends - Date.now() : G.kbb.rem, T.kbb);
+  const d = $('#det'); if (d) updTimer(d, G.de.ends - Date.now(), T[G.de.ph]);
+}).observe(screen, { childList: true });
+
+function flash(msg) {
+  const f = document.createElement('div'); f.className = 'flash'; f.textContent = msg; document.body.appendChild(f);
+  setTimeout(() => f.remove(), 2600);
+}
+
+/* ---------- paneller ---------- */
+const panel = $('#panel');
+function closePanel() { panel.innerHTML = ''; }
+function playersPanel() {
+  panel.innerHTML = '<div class="panel" data-close="1"><div class="panel-card"><div class="panel-head"><b>Oyuncular</b><button class="btn" data-a="closepanel">Kapat</button></div>' +
+    '<ul class="plist">' + plist().map((p) => '<li><span class="avw">' + avatar(p.av) + '</span><span>' + esc(p.name) + '</span><span class="hsel">' +
+      HK.map((k) => '<button class="hb' + (p.house === k ? ' on' : '') + '" data-sethouse="' + p.id + '" data-h="' + k + '" style="--hc:' + HOUSES[k].c2 + '" title="' + HOUSES[k].n + '">' + HOUSES[k].l + '</button>').join('') +
+      '</span><button class="btn" data-kick="' + p.id + '">Çıkar</button></li>').join('') + '</ul>' +
+    '<p class="panel-note">Sonradan gelen birini buradan bir binaya koyabilirsin. Bina harfine tekrar dokunmak binayı kaldırır.</p>' +
+    '<div class="panel-actions"><button class="btn" data-a="resetall">Her şeyi sıfırla</button></div></div></div>';
+}
+function quizPanel() {
+  const r = quizResult(); if (!r) return;
+  const ps = plist();
+  const norm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+  const rows = r.ranking.map((x, i) => {
+    const m = ps.find((p) => norm(p.name) === norm(x.name)) || ps.find((p) => norm(p.name).split(' ')[0] === norm(x.name).split(' ')[0]);
+    return '<li><span class="num">' + (i + 1) + '.</span><span>' + esc(x.name) + ' <em>' + (PTS.quiz[i] || 0) + ' puan</em></span><select data-qmap="' + i + '"><option value="">Eşleşme yok</option>' +
+      ps.map((p) => '<option value="' + p.id + '"' + (m && m.id === p.id ? ' selected' : '') + '>' + esc(p.name) + (p.house ? ' · ' + HOUSES[p.house].n : '') + '</option>').join('') + '</select></li>';
+  }).join('');
+  panel.innerHTML = '<div class="panel" data-close="1"><div class="panel-card"><div class="panel-head"><b>Quiz sonucu</b><button class="btn" data-a="closepanel">Kapat</button></div>' +
+    '<ul class="qlist">' + rows + '</ul><p class="panel-note">Quizdeki isimleri buradaki oyunculara eşle. Puan sıralamaya göre: ' + PTS.quiz.join(', ') + '.</p>' +
+    '<div class="panel-actions"><button class="btn" data-a="quizskip">Bu sonucu yok say</button><button class="btn primary" data-a="quizadd">Puanları ekle</button></div></div></div>';
+}
+
+/* ---------- tıklamalar ---------- */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a],[data-go],[data-kbb],[data-pot],[data-nde],[data-prof],[data-del],[data-sethouse],[data-kick],[data-close]');
+  if (!el) return;
+  if (el.dataset.close && e.target !== el) return;
+  if (el.dataset.close) return closePanel();
+  if (el.dataset.go) { const k = el.dataset.go; if (k === 'quiz') return openQuiz(); return go(k); }
+  if (el.dataset.kbb) return kbbPick(el.dataset.kbb);
+  if (el.dataset.pot) return potionClick(el.dataset.pot);
+  if (el.dataset.nde) { G.de.nDE = +el.dataset.nde; push(); return render(); }
+  if (el.dataset.prof) { const k = el.dataset.prof, v = +el.dataset.v * PTS.prof; awardHouse(k, v, 'prof', 'Profesör puanı · ' + HOUSES[k].n); SFX[v > 0 ? 'join' : 'end'](); push(); return render(); }
+  if (el.dataset.del) { G.ledger = G.ledger.filter((x) => x.k !== el.dataset.del); push(); return render(); }
+  if (el.dataset.sethouse) { const p = P(el.dataset.sethouse); if (p) p.house = p.house === el.dataset.h ? null : el.dataset.h; push(); render(); return playersPanel(); }
+  if (el.dataset.kick) { delete G.players[el.dataset.kick]; push(); render(); return playersPanel(); }
+  act(el.dataset.a);
+});
+function act(a) {
+  ({
+    home() { closePanel(); go('hub'); },
+    full() { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); },
+    players: playersPanel, closepanel: closePanel,
+    resetall() { if (!confirmTwice()) return; const room = G.room; G = fresh(room); push(true); closePanel(); render(); },
+    sortstart: sortStart, sortcer: sortCeremony, sortnext: sortNext,
+    kbbstart: kbbStart, kbbpause: kbbPause, kbbfound: () => kbbFound(false), kbbhard: () => kbbFound(true), kbbpass: kbbPass, kbbnext: kbbNext,
+    potreset() { G.potion.rank = []; push(); render(); }, potaward: potionAward,
+    voice() { G.voice = !G.voice; save(); render(); if (G.voice) speak('Anlatıcı burada.'); },
+    dedeal: deDeal, denight: deNight, demorning: deMorning, deday: deDay, devote: deVote, deverdict: deVerdict, deend: deEnd,
+    desetup() { deSetup(); }, deabort() { deSetup(); },
+    cupgo() { go('cup'); }, cupreveal: cupReveal, cupstep: cupStep, cuplive() { G.cup.ph = 'live'; G.cup.step = 0; push(true); render(); },
+    quizimport: quizPanel,
+    quizskip() { const r = quizResult(); if (r) G.quizImported = r.at; save(); closePanel(); render(); },
+    quizadd() {
+      const r = quizResult(); if (!r) return;
+      G.ledger = G.ledger.filter((x) => !(x.game === 'quiz' && x.qat === r.at));
+      panel.querySelectorAll('[data-qmap]').forEach((s) => {
+        const i = +s.dataset.qmap, id = s.value; if (!id) return;
+        const raw = PTS.quiz[i] || 0;
+        if (awardPlayer(id, raw, 'quiz', 'Bilgi Yarışması · ' + (i + 1) + '. ' + pname(id))) G.ledger[G.ledger.length - 1].qat = r.at;
+      });
+      G.quizImported = r.at; G.done.quiz = true; SFX.reveal(); push(true); closePanel(); render(); flash('Quiz puanları Kupa’ya eklendi');
+    }
+  }[a] || (() => {}))();
+}
+let lastConfirm = 0;
+function confirmTwice() { const now = Date.now(); if (now - lastConfirm < 2500) return true; lastConfirm = now; flash('Emin misin? Bütün puanlar ve binalar silinir. Tekrar dokun.'); return false; }
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  const k = e.key;
+  if (k === 'f' || k === 'F') return act('full');
+  if (k === 'Escape') { if (panel.innerHTML) return closePanel(); return act('home'); }
+  if (G.view === 'hub' && /^[1-6]$/.test(k)) { const t = TILES[+k - 1]; if (t.k === 'quiz') return openQuiz(); return go(t.k); }
+  if (k === ' ') {
+    e.preventDefault();
+    if (G.view === 'sort' && G.sort.ph === 'ceremony') return sortNext();
+    if (G.view === 'kbb') return G.kbb.run ? kbbPause() : kbbStart();
+    if (G.view === 'cup' && G.cup.ph === 'reveal') return cupStep();
+  }
+  if (G.view === 'kbb') { if (k === 'b' || k === 'B') kbbFound(false); if (k === 'z' || k === 'Z') kbbFound(true); if (k === 'ArrowRight') kbbPass(); }
+});
+let idleT;
+function wake() { controls.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => controls.classList.add('idle'), 4000); }
+document.addEventListener('mousemove', wake); wake();
+
+/* QR */
+function qrSVG(text) {
+  const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+  const n = qr.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+  return '<svg viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" role="img" aria-label="Katılma bağlantısı için QR kod"><path d="' + d + '"/></svg>';
+}
+
+/* Yeniden yüklenince yarım kalan sayaçlar */
+if (G.view === 'kbb' && G.kbb.run) runKbb();
+if (G.view === 'de' && ['night', 'day', 'vote'].includes(G.de.ph)) deTimer();
+if (G.view === 'sort' && G.sort.ph === 'ceremony' && G.sort.step === 'think') thinkT = setTimeout(sortShow, 1500);
+
+render();
+keepAwake();
+window.__G = () => G;
+})();
+</script>
+</body>
+</html>
