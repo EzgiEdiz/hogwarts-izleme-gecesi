@@ -48,6 +48,14 @@ function deFresh(nDE, gen) {
 }
 let G = store.get(KEY);
 const urlRoom = (params.get('oda') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+let oldRoom = null;
+/* ?sifirla=1 : her şey silinir, yeni oda açılır (eski telefonlar geri gelmez) */
+if (params.get('sifirla')) {
+  oldRoom = G && G.room; G = fresh(roomCode()); G.quizImported = Date.now();
+  store.del('hq-result');
+  const q = new URLSearchParams(location.search); q.delete('sifirla'); q.delete('oda');
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+}
 if (!G || !G.room || (urlRoom && urlRoom !== G.room)) G = fresh(urlRoom || roomCode());
 if (G.view === 'quiz') G.view = 'hub';
 function save() { store.set(KEY, G); }
@@ -114,6 +122,7 @@ connectFirst(list, { onStatus: setConn, onMessage }).then(({ client: c, url }) =
   client = c;
   brokerIdx = override ? 0 : HQ.BROKERS.indexOf(url);
   client.subscribe(tp.players, { qos: 1 });
+  if (oldRoom && oldRoom !== G.room) publish(client, topics(oldRoom).state, null, true);
   client.on('connect', () => { client.subscribe(tp.players, { qos: 1 }); push(true); });
   push(true); render();
 });
@@ -768,7 +777,7 @@ function act(a) {
     home() { closePanel(); go('hub'); },
     full() { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); },
     players: playersPanel, closepanel: closePanel,
-    resetall() { if (!confirmTwice()) return; const room = G.room; G = fresh(room); push(true); closePanel(); render(); },
+    resetall() { if (!confirmTwice()) return; if (client) publish(client, tp.state, null, true); store.del(KEY); location.href = location.pathname + '?sifirla=1' + (override ? '&broker=' + encodeURIComponent(override) : ''); },
     sortstart: sortStart, sortcer: sortCeremony, sortnext: sortNext,
     kbbstart: kbbStart, kbbpause: kbbPause, kbbfound: () => kbbFound(false), kbbhard: () => kbbFound(true), kbbpass: kbbPass, kbbnext: kbbNext,
     potreset() { G.potion.rank = []; push(); render(); }, potaward: potionAward,
@@ -791,7 +800,7 @@ function act(a) {
   }[a] || (() => {}))();
 }
 let lastConfirm = 0;
-function confirmTwice() { const now = Date.now(); if (now - lastConfirm < 2500) return true; lastConfirm = now; flash('Emin misin? Bütün puanlar ve binalar silinir. Tekrar dokun.'); return false; }
+function confirmTwice() { const now = Date.now(); if (now - lastConfirm < 2500) return true; lastConfirm = now; flash('Emin misin? Oyuncular, binalar ve puanlar silinir, yeni oda açılır. Tekrar dokun.'); return false; }
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,select,textarea')) return;

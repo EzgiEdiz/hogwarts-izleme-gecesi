@@ -65,7 +65,7 @@ window.addEventListener('online', revive);
 let prevKey = '';
 function onMessage(topic, m) {
   if (topic === tp.state) {
-    if (!m) return;
+    if (!m) { if (S) { S = null; prevKey = ''; render(); } return; }
     const prev = S; S = m;
     if (me.joined && !mine() && prev && prev.players.some((p) => p.id === me.id)) { me.joined = false; store.set('hg-me', me); }
     if (me.joined && !mine()) send({ t: 'join', id: me.id, name: me.name, av: me.avatar });
@@ -115,7 +115,7 @@ function renderBar() {
 function render() {
   renderBar();
   if (!room) return vCode();
-  if (!S) { main.innerHTML = '<div class="center"><div class="status">' + (online ? 'Oda aranıyor…' : 'Bağlanıyor…') + '</div><p class="sub">TV’deki oyun salonu ekranı açık olmalı. Oda: <b>' + esc(room) + '</b></p><button class="btn" style="margin-top:18px" id="other">Başka kod gir</button></div>'; $('#other').onclick = () => { store.del('hg-room'); location.href = location.pathname; }; return; }
+  if (!S) { main.innerHTML = '<div class="center"><div class="status">' + (online ? 'Oda aranıyor…' : 'Bağlanıyor…') + '</div><p class="sub">TV’deki oyun salonu ekranı açık olmalı. Oda sıfırlandıysa TV’deki yeni QR’ı okut. Oda: <b>' + esc(room) + '</b></p><button class="btn" style="margin-top:18px" id="other">Başka kod gir</button></div>'; $('#other').onclick = () => { store.del('hg-room'); location.href = location.pathname; }; return; }
   if (!me.joined || !mine() || editing) return vJoin();
   const fn = { hub: vHub, sort: vSort, kbb: vKbb, quiz: vQuiz, potion: vPotion, de: vDe, cup: vCup }[S.view] || vHub;
   main.innerHTML = fn();
