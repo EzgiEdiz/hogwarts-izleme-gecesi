@@ -317,14 +317,14 @@ const DATA=[
   ["Ekşi jelibon solucan","2 paket","M","Tabağa dökülür, hazır"]]],
  ["Her Çeşit Fasulye","Tatlı","fasulye","Şansına hangi tat çıkarsa",[
   ["Renkli jelibon fasulye","2 paket","M","Kâseye dökülür, hazır"]]],
- ["Altın Snitch Fizz","İksir","d:snitch","Votkalı, ballı, köpüklü ve simli",[
-  ["Votka","35 cl","T","Bardak başına 4 cl"],["Köpüklü şarap, sek (brut)","1 şişe","T","Üstü tamamlanır, tatlısı alınmaz"],["Limon","4 adet","N","Suyu sıkılır"],["Bal","1 küçük kavanoz","M","Sıcak suyla şurup yapılır"],["Yenilebilir altın sim","1 küçük kutu","P","Bardağa bir tutam"]]],
- ["Felix Felicis","İksir","d:felix","Romlu, ananaslı sıvı şans",[
-  ["Beyaz rom","70 cl","T","Bardak başına 4 cl"],["Ananas suyu","1 litre","M","Ana karışım"],["Limon","3 adet","N","Suyu sıkılır"],["Toz şeker","500 g","M","Şeker şurubu için"]]],
- ["Çok Özlü İksir","İksir","d:polyjuice","Yeşil, naneli, dibinde kırmızı damla",[
-  ["Votka","35 cl","T","Bardak başına 4 cl"],["Nane şurubu","1 şişe","M","Yeşil rengi verir, bardağa en çok 1,5 cl"],["Limonata","1 litre","M","Üstü tamamlanır"],["Limon","3 adet","N","Suyu sıkılır"],["Grenadin şurubu","1 küçük şişe","M","Dibe bir damla. Nar ekşisi değil, tatlı kırmızı şurup"],["Taze nane","1 demet","N","Bardakta hafifçe ezilir, tadı tazeler"]]],
+ ["Uyanıklık İksiri","İksir · Espresso Martini","d:espresso","Votkalı, kahveli, üstü köpüklü",[
+  ["Votka","35 cl","T","Bardak başına 30 ml"],["Kahlúa kahve likörü","35 cl","T","Bardak başına 30 ml"],["Espresso ya da moka kahvesi","1 paket","M","Bardak başına 30 ml, taze demlenir"],["Kahve çekirdeği","1 küçük paket","M","Köpüğün üstüne üç tane"]]],
+ ["Lupin’in Çikolatası","İksir · Chocolate Peppermint Martini","d:lupin","Naneli, çikolatalı, tatlı niyetine",[
+  ["Votka","35 cl","T","Bardak başına 30 ml"],["Kahlúa kahve likörü","35 cl","T","Bardak başına 30 ml"],["Nane likörü","50 cl","T","Bardak başına 15 ml"],["Çikolata likörü","50 cl","T","Bardak başına 15 ml"],["Çikolata sosu","1 şişe","M","Bardağın ağzına sürülür"],["Naneli baston şeker","1 paket","M","Kırılıp bardağın ağzına yapıştırılır"]]],
+ ["Anka Ateşi","İksir · Spicy Orange Spritz","d:anka","Portakallı, köpüklü, hafif acılı",[
+  ["Portakal likörü","50 cl","T","Bardak başına 60 ml"],["Köpüklü şarap, sek (brut)","1 şişe","T","Bardak başına 90 ml, üstü tamamlanır"],["Portakal","8 adet","N","Suyu sıkılır, dilimi süs olur"],["Taze nane","1 demet","N","Bardak başına 6 yaprak, çalkalanır"],["Toz acı biber","1 küçük paket","M","Bardağa bir tutam"],["Soda","6 şişe","M","Üstüne bir parmak"]]],
  ["Tereyağlı Birra","İksir, alkolsüz","d:butterbeer","Karamelli gazoz, üstü krema",[
-  ["Gazoz","6 kutu","M","Soğuk servis"],["Karamel sosu","1 şişe","M","Önce az gazozla karıştırılıp eritilir"],["Sprey krem şanti","1 kutu","M","Üstüne köpük"],["Toz tarçın","1 paket","M","Kremanın üstüne"],["Baharatlı rom","35 cl","T","İsteyene bir shot"]]],
+  ["Gazoz","6 kutu","M","Soğuk servis"],["Karamel sosu","1 şişe","M","Önce az gazozla karıştırılıp eritilir"],["Sprey krem şanti","1 kutu","M","Üstüne köpük"],["Toz tarçın","1 paket","M","Kremanın üstüne"]]],
  ["Büfe","Sofra","","Her yemek ve iksir için ortak",[
   ["Buz","3 torba","M","Sabah en son alınır"],["Peçete ve kürdan","1’er paket","M","Büfenin başına"]]]
 ];
@@ -403,7 +403,7 @@ function votes(){
 function menu(){
   const v=votes();
   return DATA.map((d,di)=>{let n=null,show=true;
-    if(v){if(d[1].startsWith("İksir")){const k=Object.keys(v.dr).find(k=>k.startsWith(d[0]));n=(k?v.dr[k]:0)+v.all;show=n>0}
+    if(v){if(d[1].startsWith("İksir")){const k=Object.keys(v.dr).find(k=>k.startsWith(d[0]));n=(k?v.dr[k]:0)+v.all;show=true}
       else if(d[1]!=="Sofra"){n=v.c[d[0]]||0;show=n>=CFG.minVotes}}
     return {d,di,n,show}}).filter(m=>m.show);
 }
