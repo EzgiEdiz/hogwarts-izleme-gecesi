@@ -27,7 +27,7 @@
 'use strict';
 const { params, roomCode, topics, connectFirst, publish, AV, avatarSVG, optGlyph, esc, $, store, keepAwake, points, rand } = HQ;
 const QS = window.QUIZ_QUESTIONS;
-const TIMES = { starting: 4200, intro: 4500, reveal: 8000, board: 5200, boardLong: 7000, autostart: 8000 };
+const TIMES = { starting: 3500, intro: 3200, reveal: 6000, board: 4500, boardLong: 6000, autostart: 8000 };
 const GRACE = 900;
 if (params.get('hiz')) { Object.keys(TIMES).forEach((k) => TIMES[k] = Math.round(TIMES[k] / +params.get('hiz'))); }
 const KEY = 'hq-host';
@@ -42,11 +42,11 @@ const saved = store.get(KEY);
 const urlRoom = (params.get('oda') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 /* Oyunlar ana ekranından gelince geri dönüş bağlantısı (yalnızca aynı site) */
 const BACK = (() => { try { const u = new URL(params.get('donus') || '', location.href); return params.get('donus') && u.origin === location.origin ? u.href : ''; } catch (e) { return ''; } })();
-if (saved && saved.room && (!urlRoom || saved.room === urlRoom)) G = saved;
+if (saved && saved.room && (!urlRoom || saved.room === urlRoom)) { G = saved; if (G.cfgv !== 2 && G.ph === 'lobby') { G.total = 15; G.cfgv = 2; } }
 else G = fresh(urlRoom || roomCode());
 
 function fresh(room) {
-  return { room, ph: 'lobby', expected: 6, total: 20, limit: 20000, sound: true, theme: document.body.dataset.theme || 'salon',
+  return { room, ph: 'lobby', expected: 6, total: 15, limit: 20000, cfgv: 2, sound: true, theme: document.body.dataset.theme || 'salon',
     qi: -1, order: [], perm: [], used: [], players: {}, answers: {}, ends: 0, rem: 0, paused: false, seq: 0, res: null, prevRank: {}, gid: '' };
 }
 if (theme) G.theme = theme; else document.body.dataset.theme = G.theme || 'salon';
