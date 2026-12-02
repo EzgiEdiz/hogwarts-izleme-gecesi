@@ -72,7 +72,7 @@ body[data-theme="parsomen"] .btn.primary{background:var(--accent);border-color:v
 .btn:disabled{opacity:.35;cursor:default}
 
 /* =================================== TV =================================== */
-body.tv{overflow:hidden;height:100vh;font-size:clamp(17px,min(1.12vw,2vh),30px)}
+body.tv{overflow:hidden;height:100vh;font-size:clamp(11px,min(1.12vw,1.9vh),30px)}
 .tv .stage{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;padding:3.2vh 4vw 9vh}
 .tv .screen{flex:1;display:flex;flex-direction:column;min-height:0;animation:fadein .5s ease both}
 @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -96,7 +96,7 @@ body[data-theme="sinema"] .lobby h1 em{color:var(--ink);opacity:.85}
 .qrcard{justify-self:center;display:flex;flex-direction:column;align-items:center;gap:1.2em;padding:2.2em 2.4em 1.8em;border:1px solid var(--line);background:var(--card);border-radius:4px;position:relative}
 body[data-theme="salon"] .qrcard{border-radius:18px;box-shadow:0 0 0 6px rgba(201,164,92,.06),0 30px 80px rgba(0,0,0,.45)}
 body[data-theme="parsomen"] .qrcard{background:rgba(250,244,230,.55);border-color:var(--line2)}
-.qrcard .qr{width:min(25vw,42vh);aspect-ratio:1;background:var(--qr-bg);padding:1.1em;border-radius:2px}
+.qrcard .qr{width:min(24vw,36vh);aspect-ratio:1;background:var(--qr-bg);padding:1.1em;border-radius:2px}
 .qrcard .qr svg{display:block;width:100%;height:100%}
 .qrcard .qr svg path,.qrcard .qr svg rect.d{fill:var(--qr-ink)}
 .qrcard .url{font-size:1.05em;color:var(--mute);letter-spacing:.02em}
