@@ -362,7 +362,17 @@ function vFinal() {
   const p = mine();
   const champs = S.pl.filter((x) => x.rk === 1).length;
   const title = p.rk === 1 ? (champs > 1 ? 'Zirveyi paylaştın!' : 'Yılın Öğrencisi sensin!') : p.rk === 2 ? 'Az kalsın!' : p.rk === 3 ? 'Kürsüdesin!' : 'Bu sefer olmadı, rövanş?';
-  return '<div class="center"><div class="eyebrow">Yarışma bitti</div><div class="place">' + p.rk + '.</div><div class="status">' + title + '</div><p class="sub"><span class="num">' + p.sc + '</span> puanla bitirdin.</p></div>';
+  return '<div class="center"><div class="eyebrow">Yarışma bitti</div><div class="place">' + p.rk + '.</div><div class="status">' + title + '</div><p class="sub"><span class="num">' + p.sc + '</span> puanla bitirdin.</p>' + hubLink() + '</div>';
+}
+/* Oyun salonundan gelindiyse oraya dönüş bağlantısı */
+function hubLink() {
+  let r = '';
+  try { r = (localStorage.getItem('hg-room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); } catch (e) {}
+  if (!r) return '';
+  const u = new URL('../oyunlar/', location.href);
+  u.searchParams.set('oda', r);
+  ['b', 'broker'].forEach((k) => { if (params.get(k)) u.searchParams.set(k, params.get(k)); });
+  return '<a class="btn" style="margin-top:22px" href="' + esc(u.href) + '">Oyun salonuna dön</a>';
 }
 })();
 </script>

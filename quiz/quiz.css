@@ -109,10 +109,10 @@ body[data-theme="parsomen"] .qrcard{background:rgba(250,244,230,.55);border-colo
 .roster{border-top:1px solid var(--line);padding-top:2.2vh;margin-top:2vh;display:flex;align-items:center;gap:2.4em;min-height:15vh}
 .roster .count{flex:none;min-width:8em}
 .roster .count b{display:block;font-family:var(--serif);font-weight:400;font-size:3.2em;line-height:1}
-.seats{display:flex;gap:1.8em;flex-wrap:wrap;flex:1}
-.seat{width:6.2em;text-align:center}
-.seat .ph{width:5em;height:5em;margin:0 auto .5em;border:1px dashed var(--line2);border-radius:50%}
-.seat .avw{width:5em;margin:0 auto .5em;animation:pop .55s cubic-bezier(.2,1.4,.4,1) both}
+.seats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,6.2em);gap:1.6em;flex:1;min-width:0}
+.seat{min-width:0;text-align:center}
+.seat .ph{width:min(5em,100%);aspect-ratio:1;margin:0 auto .5em;border:1px dashed var(--line2);border-radius:50%}
+.seat .avw{width:min(5em,100%);margin:0 auto .5em;animation:pop .55s cubic-bezier(.2,1.4,.4,1) both}
 .seat .nm{font-size:1.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 .roster .go{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:.8em;text-align:right}
