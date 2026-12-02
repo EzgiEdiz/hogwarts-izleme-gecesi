@@ -39,7 +39,9 @@ if (theme) document.body.dataset.theme = theme;
 /* ---------- durum ---------- */
 let G = null;
 const saved = store.get(KEY);
-const urlRoom = (params.get('oda') || '').toUpperCase();
+const urlRoom = (params.get('oda') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+/* Oyunlar ana ekranından gelince geri dönüş bağlantısı (yalnızca aynı site) */
+const BACK = (() => { try { const u = new URL(params.get('donus') || '', location.href); return params.get('donus') && u.origin === location.origin ? u.href : ''; } catch (e) { return ''; } })();
 if (saved && saved.room && (!urlRoom || saved.room === urlRoom)) G = saved;
 else G = fresh(urlRoom || roomCode());
 
@@ -252,14 +254,14 @@ function reveal(skip) {
   setPhase('reveal', TIMES.reveal);
 }
 function afterReveal() {
-  if (G.qi >= G.order.length - 1) { G.prevRank = {}; SFX.final(); setPhase('final', 0); return; }
+  if (G.qi >= G.order.length - 1) { G.prevRank = {}; saveResult(); SFX.final(); setPhase('final', 0); return; }
   const n = G.order.length, long = G.qi === Math.floor(n / 2) - 1 || G.qi === n - 2;
   setPhase('board', long ? TIMES.boardLong : TIMES.board);
 }
 function endNow() {
   if (G.ph === 'lobby' || G.ph === 'final') return;
   G.order = G.order.slice(0, Math.max(0, G.ph === 'reveal' || G.ph === 'board' ? G.qi + 1 : G.qi));
-  G.prevRank = {}; SFX.final(); setPhase('final', 0);
+  G.prevRank = {}; saveResult(); SFX.final(); setPhase('final', 0);
 }
 
 let lastAdv = 0;
@@ -318,6 +320,13 @@ function rankMap() {
   const m = {}; let last = null, r = 0;
   list.forEach((p, i) => { const k = p.score + ':' + (p.tms || 0); if (k !== last) { r = i + 1; last = k; } m[p.id] = r; });
   return m;
+}
+/* Ana ekran (oyunlar) bina puanı vermek için sonucu okur: aynı site, localStorage 'hq-result' */
+function saveResult() {
+  try {
+    const ranking = sortedPlayers().map((p) => ({ name: p.name, avatar: p.av, score: p.score }));
+    localStorage.setItem('hq-result', JSON.stringify({ at: Date.now(), oda: G.room, ranking }));
+  } catch (e) {}
 }
 function sortedPlayers() { return Object.values(G.players).slice().sort((a, b) => cmp(a, b) || a.joined - b.joined); }
 
@@ -538,6 +547,7 @@ function renderControls() {
     h += '<button class="btn" data-act="pause">' + (G.paused ? 'Devam' : 'Duraklat') + '</button>';
     h += '<button class="btn" data-act="next">' + (G.ph === 'open' ? 'Süreyi bitir' : 'Sonraki') + ' →</button>';
   }
+  if (BACK && (G.ph === 'lobby' || G.ph === 'final')) h += '<a class="btn" href="' + esc(BACK) + '">← Ana ekran</a>';
   h += '<button class="btn" data-act="panel">Oyuncular</button>';
   h += '<button class="btn" data-act="fs">Tam ekran</button>';
   controls.innerHTML = h;

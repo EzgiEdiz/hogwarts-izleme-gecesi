@@ -35,6 +35,8 @@ const theme = params.get('tema'); if (theme) applyTheme(theme);
 
 let me = store.get(KEY);
 if (!me || me.room !== room) me = { room, id: rand(10), name: (me && me.name) || '', av: (me && me.av) || null, joined: false };
+/* Oyunlar ana ekranında seçilen ad ve avatar varsa formu onlarla doldur */
+if (!me.joined) { try { const hg = JSON.parse(localStorage.getItem('hg-me') || 'null'); if (hg) { if (!me.name && hg.name) me.name = String(hg.name).slice(0, 16); if (!me.av && AV[hg.avatar]) me.av = hg.avatar; } } catch (e) {} }
 let S = null;              // TV'den gelen son durum
 let editing = false;       // lobide avatar değiştirme
 let pending = false, errMsg = '', claim = null, kicked = false;
