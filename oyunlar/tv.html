@@ -677,7 +677,7 @@ function renderAmb() {
   const R = (a, b) => a + Math.random() * (b - a);
   for (let i = 0; i < 16; i++) {
     const z = R(.45, 1.15);
-    c += '<i class="cdl" style="left:' + R(2, 97).toFixed(1) + '%;top:' + R(2, 22).toFixed(1) + '%;font-size:' + (z * 1.25).toFixed(2) + 'vmin;opacity:' + (.35 + z * .5).toFixed(2) + ';filter:blur(' + ((1.15 - z) * 1.6).toFixed(1) + 'px);animation-duration:' + R(9, 17).toFixed(1) + 's;animation-delay:-' + R(0, 15).toFixed(1) + 's"><b style="animation-duration:' + R(1.6, 2.8).toFixed(2) + 's;animation-delay:-' + R(0, 2).toFixed(2) + 's"></b></i>';
+    c += '<i class="cdl" style="left:' + R(2, 97).toFixed(1) + '%;top:' + R(-1.5, 3).toFixed(1) + '%;font-size:' + (z * 1.25).toFixed(2) + 'vmin;opacity:' + (.35 + z * .5).toFixed(2) + ';filter:blur(' + ((1.15 - z) * 1.6).toFixed(1) + 'px);animation-duration:' + R(9, 17).toFixed(1) + 's;animation-delay:-' + R(0, 15).toFixed(1) + 's"><b style="animation-duration:' + R(1.6, 2.8).toFixed(2) + 's;animation-delay:-' + R(0, 2).toFixed(2) + 's"></b></i>';
   }
   amb.innerHTML = '<div class="castle"></div><div class="fog f1"></div><div class="fog f2"></div><div class="glow"></div>' + c;
 }
