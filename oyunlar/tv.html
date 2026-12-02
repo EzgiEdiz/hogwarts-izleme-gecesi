@@ -27,10 +27,10 @@
 (function () {
 'use strict';
 const { params, roomCode, connectFirst, publish, esc, $, store, keepAwake, rand } = HQ;
-const { topics, HOUSES, HK, crest, avatar, ROLES, dealRoles, allocate, scoresFor, SORT_Q, PTS } = HG;
+const { topics, HOUSES, HK, crest, avatar, ROLES, dealRoles, allocate, scoresFor, SORT_Q, PTS, HAT_SONG, whisper, isClose } = HG;
 const KEY = 'hg-tv';
 const SPEED = +params.get('hiz') || 1;
-const T = { think: 4200 / SPEED, kbb: 120000 / SPEED, night: 90000 / SPEED, day: 180000 / SPEED, vote: 60000 / SPEED };
+const T = { think: 7500 / SPEED, thinkLong: 13000 / SPEED, kbb: 120000 / SPEED, night: 90000 / SPEED, day: 180000 / SPEED, vote: 60000 / SPEED };
 
 /* ---------- durum ---------- */
 function fresh(room) {
@@ -100,7 +100,19 @@ const SFX = {
   low() { tone(220, 0, 1.6, .08, 'triangle'); tone(330, .1, 1.4, .05); },
   tick() { tone(1400, 0, .05, .04, 'triangle'); },
   end() { tone(660, 0, .3, .07); tone(440, .25, .6, .07); },
-  cup() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * .22, 1.6, .06)); }
+  cup() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * .22, 1.6, .06)); },
+  /* masa alkışı: kısa gürültü patlamaları */
+  cheer() {
+    try {
+      const ac = AC; if (!ac) return;
+      const len = ac.sampleRate * 2.2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      for (let c = 0; c < 70; c++) { const at = Math.floor(Math.pow(Math.random(), 1.6) * (len - 2400)); const amp = .5 + Math.random() * .5; for (let k = 0; k < 2200; k++) d[at + k] += (Math.random() * 2 - 1) * amp * Math.exp(-k / 260); }
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = .6;
+      const g = ac.createGain(); g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.linearRampToValueAtTime(.09, ac.currentTime + .25); g.gain.linearRampToValueAtTime(.0001, ac.currentTime + 2.2);
+      src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+    } catch (e) {}
+  }
 };
 document.addEventListener('pointerdown', audio);
 document.addEventListener('keydown', audio);
@@ -144,7 +156,8 @@ function pub() {
   if (G.view === 'sort') {
     const sr = G.sort;
     S.sort = { ph: sr.ph, at: sr.at || 0, done: Object.keys(sr.ans).filter((id) => sr.ans[id].done), prog: Object.fromEntries(Object.keys(sr.ans).map((id) => [id, (sr.ans[id].a || []).filter(Boolean).length])),
-      cur: sr.ph === 'ceremony' ? sr.order[sr.idx] || null : null, step: sr.step };
+      cur: sr.ph === 'ceremony' ? sr.order[sr.idx] || null : null, step: sr.step,
+      lines: Object.fromEntries((sr.order || []).slice(0, sr.ph === 'done' ? sr.order.length : sr.ph === 'ceremony' ? sr.idx + (sr.step === 'show' ? 1 : 0) : 0).map((id) => [id, (sr.lines || {})[id] || ''])) };
   }
   if (G.view === 'kbb') { const k = G.kbb; S.kbb = { cur: k.cur, run: k.run, ends: k.ends, rem: k.rem, out: k.out }; }
   if (G.view === 'de') {
@@ -212,7 +225,7 @@ function onJoin(id, m) {
 /* ================= SEÇMEN ŞAPKA ================= */
 function onSort(id, m) {
   if (G.view !== 'sort' || G.sort.ph !== 'test') return;
-  const a = Array.isArray(m.a) ? m.a.slice(0, SORT_Q.length).map((h) => (HOUSES[h] ? h : null)) : [];
+  const a = Array.isArray(m.a) ? m.a.slice(0, SORT_Q.length).map((v) => (/^[0-3]$/.test(String(v)) && v !== null ? String(v) : null)) : [];
   G.sort.ans[id] = { a, w: HOUSES[m.w] ? m.w : null, done: !!m.done && a.filter(Boolean).length === SORT_Q.length };
   push(); render();
 }
@@ -221,27 +234,34 @@ function sortCeremony() {
   const ids = plist().map((p) => p.id);
   const sc = {}; ids.forEach((id) => { const a = G.sort.ans[id] || {}; sc[id] = scoresFor(a.a, a.w); });
   G.sort.alloc = allocate(ids, sc);
-  const order = ids.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  G.sort.order = order; G.sort.idx = -1; G.sort.ph = 'ceremony';
+  G.sort.sc = sc;
+  G.sort.lines = {}; G.sort.close = {};
+  ids.forEach((id) => { G.sort.lines[id] = whisper(id, sc[id], G.sort.alloc[id]); G.sort.close[id] = isClose(sc[id]) || rankTop(sc[id]) !== G.sort.alloc[id]; });
+  /* Kanondaki gibi: liste alfabetik okunur */
+  G.sort.order = ids.slice().sort((a, b) => pname(a).localeCompare(pname(b), 'tr'));
+  G.sort.idx = -1; G.sort.step = 'think'; G.sort.ph = 'song';
   ids.forEach((id) => { G.players[id].house = null; });
-  sortNext();
+  push(true); render(); SFX.low();
 }
 let thinkT = null;
+function rankTop(sc) { return HK.slice().sort((a, b) => sc[b] - sc[a])[0]; }
 function sortNext() {
   const s = G.sort; clearTimeout(thinkT);
+  if (s.ph === 'song') { s.ph = 'ceremony'; s.idx = -1; s.step = 'think'; }
   if (s.step === 'think' && s.idx >= 0) return sortShow();
   s.idx++;
   if (s.idx >= s.order.length) { s.ph = 'done'; G.done.sort = true; push(true); render(); SFX.cup(); speak('Seçmen Şapka kararını verdi. Hogwarts’a hoş geldiniz.'); return; }
   s.step = 'think'; push(true); render();
-  speak(pname(s.order[s.idx]) + '… Hmm. Zor. Çok zor.');
-  thinkT = setTimeout(sortShow, T.think);
+  const cid = s.order[s.idx];
+  speak(pname(cid) + '… ' + ((s.lines || {})[cid] || 'Hmm. Zor. Çok zor.'));
+  thinkT = setTimeout(sortShow, (s.close || {})[cid] ? T.thinkLong : T.think);
 }
 function sortShow() {
   const s = G.sort; clearTimeout(thinkT);
   const id = s.order[s.idx]; if (!id) return;
   s.step = 'show';
   if (G.players[id]) G.players[id].house = s.alloc[id];
-  push(true); render(); SFX.reveal();
+  push(true); render(); SFX.reveal(); setTimeout(() => SFX.cheer(), 650);
   speak(HOUSES[s.alloc[id]].n + '!');
 }
 
@@ -491,7 +511,7 @@ function vSort() {
   if (s.ph === 'idle') {
     return topline('Seçmen Şapka', 'Tören') + '<div class="intro">' +
       '<div class="intro-l"><span class="eyebrow">I · Günün ilk oyunu</span><h1>Şapka <em>dinliyor</em></h1>' +
-      '<p class="lede">Herkes telefonunda sekiz kısa soruyu cevaplar. Sonra Şapka, tek tek, herkesi binasına gönderir. Dört bina da açılır; kimin nereye düşeceğini cevaplar belirler.</p>' +
+      '<p class="lede">Herkes telefonunda on kısa soruyu cevaplar. Şapka önce şarkısını söyler, sonra isimleri tek tek okur. Dört bina da açılır; kimin nereye düşeceğini cevaplar belirler, dileğini de dinler.</p>' +
       '<ol class="steps"><li>QR’ı okutup katılın</li><li>Telefondaki soruları dürüstçe cevaplayın</li><li>Tören başlayınca ekrana bakın</li></ol></div>' +
       '<div class="intro-r">' + crestRow() + '</div></div>' + rosterBar();
   }
@@ -502,16 +522,31 @@ function vSort() {
         return '<div class="pl' + (a && a.done ? ' ok' : '') + '"><span class="avw">' + avatar(p.av) + '</span><span class="nm">' + esc(p.name) + '</span><span class="bar"><i style="transform:scaleX(' + (n / tot) + ')"></i></span><span class="st">' + (a && a.done ? 'Hazır' : n + '/' + tot) + '</span></div>'; }).join('') + '</div>' +
       '<div class="count-line"><b class="num">' + done + '</b> / ' + ps.length + ' hazır</div></div>';
   }
+  if (s.ph === 'song') {
+    let k = 0;
+    return topline('Seçmen Şapka', 'Şapka’nın şarkısı') + '<div class="song"><div class="song-hat">' + avatar('sapka') + '</div><div class="song-body">' +
+      HAT_SONG.map((st) => '<p class="stanza">' + st.map((l) => '<span style="animation-delay:' + (0.6 + (k++) * 1.15).toFixed(2) + 's">' + esc(l) + '</span>').join('') + '</p>').join('') + '</div></div>';
+  }
   if (s.ph === 'ceremony') {
     const id = s.order[s.idx]; const p = P(id) || { name: '?', av: 'asa' };
     const h = s.step === 'show' ? s.alloc[id] : null;
     const left = s.order.length - s.idx - 1;
-    if (!h) return '<div class="cer think"><div class="cer-av">' + avatar(p.av) + '</div><div class="cer-name serif">' + esc(p.name) + '</div>' +
-      '<div class="whisper" aria-hidden="true">' + HK.map((k) => '<span>' + HOUSES[k].n + '</span>').join('') + '</div><p class="lede">Şapka düşünüyor…</p></div>' + cerFoot(left);
+    if (!h) {
+      const sc = (s.sc || {})[id] || { g: 0, s: 0, r: 0, h: 0 }; const top = HK.slice().sort((a, b) => sc[b] - sc[a]); if (s.alloc[id] && s.alloc[id] !== top[0]) top[1] = s.alloc[id];
+      const line = (s.lines || {})[id] || 'Hmm… Zor. Çok zor.';
+      const words = line.split(' ');
+      return '<div class="cer think' + ((s.close || {})[id] ? ' stall' : '') + '"><div class="cer-hat">' + avatar('sapka') + '</div>' +
+        '<div class="cer-name serif"><span class="avw">' + avatar(p.av) + '</span>' + esc(p.name) + '</div>' +
+        '<p class="hat-line serif" aria-live="polite">' + words.map((w, i) => '<span style="animation-delay:' + (0.9 + i * 0.16).toFixed(2) + 's">' + esc(w) + '</span>').join(' ') + '</p>' +
+        '<div class="whisper" aria-hidden="true">' + HK.map((k) => '<span class="' + (k === top[0] ? 'a' : k === top[1] ? 'b' : '') + '">' + HOUSES[k].n + '</span>').join('') + '</div></div>' + cerFoot(left);
+    }
     const H = HOUSES[h];
     return '<div class="cer show" style="--hc:' + H.c + ';--hc2:' + H.c2 + ';--hm:' + H.m + '">' + crest(h, 'xl') +
       '<div class="cer-house serif">' + H.n + '</div><div class="cer-trait eyebrow">' + H.trait + '</div>' +
-      '<div class="cer-who"><span class="avw">' + avatar(p.av) + '</span>' + esc(p.name) + '</div></div>' + cerFoot(left);
+      '<div class="cer-who"><span class="avw">' + avatar(p.av) + '</span>' + esc(p.name) + '</div>' +
+      (function () { const mates = s.order.slice(0, s.idx).filter((x) => s.alloc[x] === h).map(P).filter(Boolean);
+        return mates.length ? '<div class="cheer"><span class="eyebrow">Masanda alkışlayanlar</span><div class="cheer-row">' + mates.map((m) => '<span class="cm"><span class="avw">' + avatar(m.av) + '</span>' + esc(m.name) + '</span>').join('') + '</div></div>' : ''; })() +
+      '</div>' + cerFoot(left);
   }
   // done
   const t = sizes();
@@ -791,6 +826,7 @@ function renderControls() {
   if (G.view === 'sort') {
     if (s.ph === 'idle') b = '<button class="btn primary" data-a="sortstart"' + (plist().length >= 2 ? '' : ' disabled') + '>Testi başlat</button>';
     if (s.ph === 'test') { const all = plist().every((p) => s.ans[p.id] && s.ans[p.id].done); b = '<button class="btn" data-a="sortstart">Baştan</button><button class="btn primary' + (all ? ' glow' : '') + '" data-a="sortcer">Töreni başlat</button>'; }
+    if (s.ph === 'song') b = '<button class="btn primary" data-a="sortnext">İsimleri okumaya başla <kbd>Boşluk</kbd></button>';
     if (s.ph === 'ceremony') b = '<button class="btn primary" data-a="sortnext">' + (s.step === 'think' ? 'Açıkla' : s.idx + 1 >= s.order.length ? 'Bitir' : 'Sıradaki') + ' <kbd>Boşluk</kbd></button>';
     if (s.ph === 'done') b = '<button class="btn" data-a="sortstart">Testi yeniden yap</button><button class="btn primary" data-a="home">Ana ekran</button>';
   }
@@ -914,7 +950,7 @@ document.addEventListener('keydown', (e) => {
   if (G.view === 'hub' && /^[1-6]$/.test(k)) { const t = TILES[+k - 1]; if (t.k === 'quiz') return openQuiz(); return go(t.k); }
   if (k === ' ') {
     e.preventDefault();
-    if (G.view === 'sort' && G.sort.ph === 'ceremony') return sortNext();
+    if (G.view === 'sort' && (G.sort.ph === 'ceremony' || G.sort.ph === 'song')) return sortNext();
     if (G.view === 'kbb') return G.kbb.run ? kbbPause() : kbbStart();
     if (G.view === 'cup' && G.cup.ph === 'reveal') return cupStep();
   }

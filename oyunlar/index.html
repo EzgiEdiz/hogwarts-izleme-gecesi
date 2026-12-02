@@ -178,7 +178,7 @@ function vHub() {
 /* ---------- Seçmen Şapka ---------- */
 function sortLocal() {
   const at = S.sort ? S.sort.at : 0;
-  if (sortL.room !== room || sortL.at !== at || sortL.id !== me.id) { sortL = { room, at, id: me.id, a: [], w: null, done: false, i: 0 }; store.set('hg-sort', sortL); }
+  if (sortL.room !== room || sortL.at !== at || sortL.id !== me.id || sortL.v !== 2) { sortL = { v: 2, room, at, id: me.id, a: [], w: null, done: false, i: 0 }; store.set('hg-sort', sortL); }
   return sortL;
 }
 function resendSort() {
@@ -194,28 +194,33 @@ function vSort() {
     if (L.done) return '<div class="center"><div class="hat">' + crest(null, 'lg') + '</div><div class="status">Şapka seni dinledi</div><p class="sub">Diğerleri bitirince tören TV’de başlayacak.</p><div id="sortwait" class="mini-roster">' + sortWaitHTML() + '</div><button class="btn ghost" id="sredo">Cevaplarımı değiştir</button></div>';
     const i = L.i;
     if (i < SORT_Q.length) {
-      const Q = SORT_Q[i]; const opts = seededOrder(me.id + ':' + i, HK);
+      const Q = SORT_Q[i]; const opts = seededOrder(me.id + ':' + i, Q.a.map((_, k) => String(k)));
       return '<div class="sq"><div class="qmeta"><span>Soru ' + (i + 1) + ' / ' + (SORT_Q.length + 1) + '</span>' + (i > 0 ? '<button class="btn ghost" id="sback">Geri</button>' : '') + '</div>' +
         '<div class="tbar"><i style="transform:scaleX(' + (i / (SORT_Q.length + 1)) + ')"></i></div><h2 class="qbig">' + esc(Q.q) + '</h2><div class="choices">' +
-        opts.map((h) => '<button class="choice' + (L.a[i] === h ? ' on' : '') + '" data-h="' + h + '">' + esc(Q.a[h]) + '</button>').join('') + '</div></div>';
+        opts.map((k) => '<button class="choice' + (L.a[i] === k ? ' on' : '') + '" data-h="' + k + '">' + esc(Q.a[+k].t) + '</button>').join('') + '</div></div>';
     }
     return '<div class="sq"><div class="qmeta"><span>Son soru</span><button class="btn ghost" id="sback">Geri</button></div><div class="tbar"><i style="transform:scaleX(.95)"></i></div><h2 class="qbig">' + WISH_Q + '</h2>' +
       '<p class="sub">Şapka dileğini dinler ama son kararı o verir.</p><div class="choices wish">' +
       HK.map((h) => '<button class="choice h" data-w="' + h + '" style="--hc:' + HOUSES[h].c2 + '">' + crest(h, 'xs') + '<span>' + HOUSES[h].n + '</span></button>').join('') +
       '<button class="choice" data-w="-">Şapka bilir</button></div></div>';
   }
+  if (s.ph === 'song') return '<div class="center think-ph"><div class="bigav hatav">' + avatar('sapka') + '</div><div class="eyebrow">Tören başladı</div><div class="status">Şapka şarkısını söylüyor</div><p class="sub">Sonra isimleri alfabetik sırayla okuyacak. Gözün TV’de olsun.</p></div>';
   if (s.ph === 'ceremony') {
-    if (s.cur === me.id && s.step === 'think') return '<div class="center think-ph"><div class="bigav pulse">' + avatar(p.av) + '</div><div class="eyebrow">Sıra sende</div><div class="status">Şapka seni düşünüyor…</div><p class="sub">Gözün TV’de olsun.</p></div>';
+    if (s.cur === me.id && s.step === 'think') { if (buzzedFor !== s.cur + ':' + S.sort.at) { buzzedFor = s.cur + ':' + S.sort.at; buzz([60, 80, 60, 80, 200]); } return '<div class="center think-ph"><div class="bigav hatav pulse">' + avatar('sapka') + '</div><div class="eyebrow">Sıra sende</div><div class="status">Şapka başında</div><p class="sub">Kulağına bir şeyler fısıldıyor. Gözün TV’de olsun.</p></div>'; }
     if (p.house) return houseReveal(p.house, s.cur === me.id);
     return '<div class="center"><div class="bigav">' + avatar(pav(s.cur)) + '</div><div class="eyebrow">Şimdi</div><div class="status">' + esc(pn(s.cur)) + '</div><p class="sub">Senin sıran birazdan gelecek.</p></div>';
   }
   if (p.house) return houseReveal(p.house, false);
   return vHub();
 }
+let buzzedFor = '';
 function houseReveal(h, fresh) {
   const H = HOUSES[h];
+  const line = S.sort && S.sort.lines ? S.sort.lines[me.id] : '';
+  const sortDone = !(S.view === 'sort' && S.sort && S.sort.ph !== 'done');
   return '<div class="hcard big' + (fresh ? ' fresh' : '') + '" style="--hc:' + H.c + ';--hc2:' + H.c2 + '">' + crest(h, 'xl') + '<div class="status">' + H.n + '</div><div class="eyebrow">' + H.trait + '</div>' +
-    (S.size[h] === 1 ? '<p class="sub">Şimdilik binanda tek sensin.</p>' : '') + '</div>';
+    (line ? '<p class="hat-q">“' + esc(line) + '”</p>' : '') +
+    (S.size[h] === 1 ? '<p class="sub">' + (sortDone ? 'Binanda tek sensin. Bu yüzden kazandığın her puan iki kat sayılır.' : 'Şimdilik binanda tek sensin.') + '</p>' : '') + '</div>';
 }
 function sortWaitHTML() {
   const s = S.sort || {};

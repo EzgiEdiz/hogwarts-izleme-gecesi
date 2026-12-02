@@ -41,48 +41,105 @@
     return '<span class="av ' + (cls || '') + '"><img src="../quiz/img/av/' + k + '.jpg" alt="" draggable="false" decoding="async"></span>';
   }
 
-  /* ---------- Seçmen Şapka soruları (özgün) ---------- */
+  /* ---------- Seçmen Şapka soruları (özgün, v2) ----------
+     Her şık iki binaya ağırlık verir (birincil 2, ikincil 1). Cevap = şık sırası ('0'..'3'). */
   const SORT_Q = [
-    { q: 'Gece yarısı, kütüphanenin yasak bölümünün kapısı aralık kalmış.', a: {
-      g: 'İçeri girerim. Bu fırsat bir daha gelmez.',
-      s: 'Kimse görmeden işime yarayacak tek bir kitabı alırım.',
-      r: 'Hangi kitabın neden yasak olduğunu okumaya başlarım.',
-      h: 'Kapıyı kapatır, sabah görevliye haber veririm.' } },
-    { q: 'Yol ikiye ayrılıyor: biri aydınlık ve kalabalık, öteki karanlık ve sessiz.', a: {
-      g: 'Karanlık olanı. Sonunda ne var, görmek isterim.',
-      s: 'Hangisi beni hedefime daha hızlı götürürse.',
-      r: 'Önce haritaya bakar, iki yolu da tartarım.',
-      h: 'Kalabalık olanı. Birlikte yürümek daha güzel.' } },
-    { q: 'İksir dersinde eşin tarifi mahvetti, kazan köpürüyor.', a: {
-      g: 'Kazanı kaparım, ne olursa olsun çözeriz.',
-      s: 'Hocaya hatanın kimden geldiğini zarifçe sezdiririm.',
-      r: 'Neden köpürdüğünü çözmek, notumdan daha ilginç.',
-      h: 'Ona kızmam. Baştan, birlikte yaparız.' } },
-    { q: 'Seni en çok ne gururlandırır?', a: {
-      g: 'Kimsenin cesaret edemediğini yapmak.',
-      s: 'Hedeflediğim yere tam zamanında varmak.',
-      r: 'Kimsenin çözemediği bilmeceyi çözmek.',
-      h: 'Sevdiklerimin bana her an güvenebilmesi.' } },
-    { q: 'Eski bir aynada en derin arzunu görüyorsun. Aynada ne var?', a: {
-      g: 'Herkesin unutamayacağı bir an. Ben, tam ortasında.',
-      s: 'Adımın her yerde saygıyla anıldığı bir gelecek.',
-      r: 'Her sorunun cevabının durduğu sonsuz bir kütüphane.',
-      h: 'Uzun bir sofra. Sevdiklerimin hepsi, gülüyor.' } },
-    { q: 'Koridorda biri seni düelloya davet etti.', a: {
-      g: 'Hemen kabul ederim.',
-      s: 'Kabul ederim, ama önce rakibimin zaafını öğrenirim.',
-      r: 'Kurallara bakar, lehime bir boşluk ararım.',
-      h: 'Önce konuşalım. Belki düelloya gerek yoktur.' } },
-    { q: 'Arkadaşların seni tek kelimeyle nasıl anlatır?', a: {
-      g: 'Gözü kara.', s: 'Hırslı.', r: 'Meraklı.', h: 'Vefalı.' } },
-    { q: 'Bir gecelik bir büyülü nesne seçebilirsin.', a: {
-      g: 'İçindeki korkuyu susturan bir pelerin.',
-      s: 'Yazdığına herkesi inandıran bir tüy kalem.',
-      r: 'Her soruya cevap veren boş sayfalı bir kitap.',
-      h: 'Hiç boşalmayan, herkese yeten bir sofra.' } }
+    { q: 'Hogwarts Ekspresi’nde boş kompartıman kalmamış.', a: [
+      { t: 'En kalabalık ve en gürültülü olana dalarım.', w: { g: 2, h: 1 } },
+      { t: 'Pencere kenarında tek başına okuyan birinin yanına otururum.', w: { r: 2, h: 1 } },
+      { t: 'Tanışmak istediğim biri hangisindeyse oraya.', w: { s: 2, g: 1 } },
+      { t: 'Koridorda yer arayan başka biri varsa, onunla birlikte ararım.', w: { h: 2, r: 1 } }] },
+    { q: 'Bir sınavın cevap kâğıdı yanlışlıkla sırana bırakılmış.', a: [
+      { t: 'Bakmadan katlayıp hocaya veririm.', w: { h: 2, g: 1 } },
+      { t: 'Kâğıtta bir hata gözüme çarpar; asıl onu söylemek isterim.', w: { r: 2, s: 1 } },
+      { t: 'Kimin bıraktığını ve neden bıraktığını merak ederim.', w: { s: 2, r: 1 } },
+      { t: 'Sınıfın ortasında kaldırıp sorarım: “Bu kimin?”', w: { g: 2, h: 1 } }] },
+    { q: 'Hangisi seni daha çok rahatsız eder?', a: [
+      { t: 'Haksızlığa sessiz kalmak.', w: { g: 2, h: 1 } },
+      { t: 'Bir şeyi yarım bilmek.', w: { r: 2, s: 1 } },
+      { t: 'Hak ettiğin yerin başkasına verilmesi.', w: { s: 2, g: 1 } },
+      { t: 'Birinin dışarıda bırakılması.', w: { h: 2, r: 1 } }] },
+    { q: 'Yasak Orman’ın kıyısında, ağaçların arasından bir ışık sana göz kırpıyor.', a: [
+      { t: 'Işığın neden yalnızca bana göründüğünü düşünürüm.', w: { r: 2, s: 1 } },
+      { t: 'Peşinden giderim ama yanıma birini alırım.', w: { h: 2, g: 1 } },
+      { t: 'Önce kimin yaktığını öğrenirim. Işık her zaman masum değildir.', w: { s: 2, r: 1 } },
+      { t: 'Çoktan ağaçların arasındayım.', w: { g: 2, s: 1 } }] },
+    { q: 'Bir grup ödevinde herkes senden bir şey bekliyor. Sen kendini en çok nerede bulursun?', a: [
+      { t: 'Planı yapan ve işi bölüştüren kişi olurum.', w: { s: 2, h: 1 } },
+      { t: 'Kimsenin okumadığı kaynağı bulan kişi olurum.', w: { r: 2, g: 1 } },
+      { t: 'Son gece sabaha kadar oturan kişi olurum.', w: { h: 2, r: 1 } },
+      { t: 'Sunumu herkesin önünde yapan kişi olurum.', w: { g: 2, s: 1 } }] },
+    { q: 'Sana tek bir şey fısıldayacak bir portre var. Ne duymak isterdin?', a: [
+      { t: 'Şatonun kimsenin bilmediği bir geçidini.', w: { r: 2, g: 1 } },
+      { t: 'Bir arkadaşının senden sakladığı bir derdini.', w: { h: 2, s: 1 } },
+      { t: 'Rakibinin en büyük korkusunu.', w: { s: 2, g: 1 } },
+      { t: 'Senden önce kimsenin denemediği bir meydan okumayı.', w: { g: 2, r: 1 } }] },
+    { q: 'İki kapı var. Hangisini açarsın?', a: [
+      { t: 'Ardından müzik ve kahkaha gelen.', w: { h: 2, g: 1 } },
+      { t: 'Üzerinde okuyamadığın bir yazı olan.', w: { r: 2, s: 1 } },
+      { t: 'Kilitli olan.', w: { g: 2, r: 1 } },
+      { t: 'Anahtarı cebinde olan.', w: { s: 2, h: 1 } }] },
+    { q: 'Bir arkadaşın büyük bir hata yaptı ve suç sana kalabilir.', a: [
+      { t: 'Suçu üstlenirim. Ona ihtiyacı olan bu.', w: { h: 2, g: 1 } },
+      { t: 'Gerçeği söylerim, ama onu yalnız bırakmam.', w: { g: 2, h: 1 } },
+      { t: 'İkimizi de kurtaracak bir açıklama bulurum.', w: { s: 2, r: 1 } },
+      { t: 'Önce tam olarak ne olduğunu anlamam gerek.', w: { r: 2, s: 1 } }] },
+    { q: 'Hogwarts’tan yıllar sonra adın anılıyor. En çok hangisi hoşuna gider?', a: [
+      { t: '“Onun yaptığını kimse yapamazdı.”', w: { g: 2, s: 1 } },
+      { t: '“Ondan çok şey öğrendik.”', w: { r: 2, h: 1 } },
+      { t: '“Her şeyi o kurdu.”', w: { s: 2, r: 1 } },
+      { t: '“Ne zaman ihtiyacım olsa oradaydı.”', w: { h: 2, g: 1 } }] },
+    { q: 'Bir gece için görünmezlik pelerini senin. İlk nereye gidersin?', a: [
+      { t: 'Yasak bölümdeki o rafa.', w: { r: 2, g: 1 } },
+      { t: 'Öğretmenler odasına. Yarın ne olacağını bilmek iyidir.', w: { s: 2, r: 1 } },
+      { t: 'Mutfağa, herkese gece yarısı ziyafeti getirmeye.', w: { h: 2, s: 1 } },
+      { t: 'Astronomi Kulesi’nin en tepesine, sadece yapabildiğim için.', w: { g: 2, h: 1 } }] }
   ];
   const WISH_Q = 'Şapka kulağına eğiliyor: “Bir dileğin var mı?”';
-  const WISH_W = 3;
+  const WISH_W = 1.5; /* Ezgi: dilek "dengede", bir buçuk cevap kadar */
+
+  /* Şapka'nın şarkısı (özgün) */
+  const HAT_SONG = [
+    ['Ne taçtır bu ne miğfer, yamalı bir şapkayım;', 'yüz yıldır bu salonda aynı işi yaparım.', 'Başına koy beni, hiçbir şeyi saklama:', 'sen susarken bile ben kalbini duyarım.'],
+    ['Gryffindor’a gidenler korkuyu tanır elbet,', 'ama kapı çalınca ilk onlar açar kapıyı.', 'Slytherin’e gidenler yolu önceden çizer,', 'gözleri yıldızdadır, varmadan durmaz ayağı.'],
+    ['Ravenclaw’da her cevap yeni bir soru doğurur,', 'merak orada sönmeyen bir mum gibi durur.', 'Hufflepuff’ta sofrada herkese bir yer vardır,', 'emek orada övülmez, ama hep hatırlanır.'],
+    ['Şimdi otur tabureye, bırak da ben karar vereyim;', 'dileğini de duyarım, son sözü yine ben söylerim.', 'Nereye aitsen bu gece oraya gideceksin.', 'Hoş geldin Hogwarts’a. Haydi otur, dinliyorum.']
+  ];
+
+  /* Şapka'nın fısıltısı: cevaplardan, kişiye özel */
+  const TRAIT = {
+    g: ['cesaret', 'gözü karalık', 'yürek'],
+    s: ['hırs', 'kurnazlık', 'kararlılık'],
+    r: ['merak', 'keskin bir zekâ', 'bilgi açlığı'],
+    h: ['sadakat', 'emek', 'adalet duygusu']
+  };
+  const up = (t) => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
+  /* Türkçe ünlü uyumu: soru eki ve "de/da" */
+  const lastV = (w) => { const m = w.toLocaleLowerCase('tr').match(/[aıoueiöüâ](?=[^aıoueiöüâ]*$)/); return m ? m[0] : 'e'; };
+  const mi = (w) => w + ' ' + ({ a: 'mı', 'ı': 'mı', 'â': 'mı', o: 'mu', u: 'mu', e: 'mi', i: 'mi', 'ö': 'mü', 'ü': 'mü' }[lastV(w)] || 'mi');
+  const de = (w) => w + ' ' + ('aıouâ'.includes(lastV(w)) ? 'da' : 'de');
+  function rankOf(sc) { return HK.slice().sort((a, b) => sc[b] - sc[a]); }
+  /* Şapka'nın kararsızlığı: ilk iki bina arasındaki fark */
+  function isClose(sc) { const r = rankOf(sc); return sc[r[0]] - sc[r[1]] < 1.2; }
+  function whisper(id, sc, X) {
+    const r = rankOf(sc), A = r[0], B = r[1], gap = sc[A] - sc[B];
+    const n = hash(id), pick = (arr, k) => arr[(n >>> k) % arr.length];
+    const ta = pick(TRAIT[A], 1), tb = pick(TRAIT[B], 5), tx = pick(TRAIT[X], 9);
+    let L;
+    if (X !== A) L = [
+      'Kolay yol belli: ' + ta + '. Ama sende ' + de(tx) + ' var. Senin için başka bir masa görüyorum.',
+      'Herkes sende yalnızca ' + ta + ' görür. Ben daha derine bakıyorum… ' + up(tx) + '. Evet, orası.'];
+    else if (gap < 1.2) L = [
+      'Zor… çok zor. ' + up(mi(ta)) + ', ' + mi(tb) + '? İkisi de seni istiyor.',
+      'Uzun zamandır bu kadar kararsız kalmamıştım. ' + up(ta) + ' ile ' + tb + ' arasında…'];
+    else if (gap >= 5) L = [
+      'Hmm… burada düşünecek pek bir şey yok. ' + up(ta) + ' her yerinden taşıyor.',
+      'Ah, bu kolay. Bu kadar ' + ta + ' ancak tek bir yere sığar.'];
+    else L = [
+      up(ta) + ' var, hem de bolca… ama şu ' + de(tb) + ' küçümsenecek gibi değil.',
+      'Hmm… ' + tb + ' görüyorum, evet. Ama asıl ağır basan ' + ta + '.'];
+    return L[n % L.length];
+  }
 
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   /* Kişiye özel, ama her açılışta aynı şık sırası */
@@ -94,7 +151,10 @@
 
   function scoresFor(ans, wish) {
     const sc = { g: 0, s: 0, r: 0, h: 0 };
-    (ans || []).forEach((h) => { if (sc[h] != null) sc[h] += 1; });
+    (ans || []).forEach((v, i) => {
+      const o = SORT_Q[i] && SORT_Q[i].a[+v];
+      if (o && v !== null && v !== '') Object.keys(o.w).forEach((k) => { sc[k] += o.w[k]; });
+    });
     if (wish && sc[wish] != null) sc[wish] += WISH_W;
     return sc;
   }
@@ -160,5 +220,5 @@
     prof: 10
   };
 
-  window.HG = { PREFIX, topics, HOUSES, HK, crest, avatar, SORT_Q, WISH_Q, seededOrder, scoresFor, allocate, ROLES, dealRoles, PTS, hash };
+  window.HG = { PREFIX, topics, HOUSES, HK, crest, avatar, SORT_Q, WISH_Q, HAT_SONG, whisper, isClose, seededOrder, scoresFor, allocate, ROLES, dealRoles, PTS, hash };
 })();
