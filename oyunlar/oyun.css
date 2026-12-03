@@ -504,10 +504,6 @@ body.hub .eyebrow{font-size:.9em;color:#bdb6a6}
 body.kfull-on{overflow:hidden}
 #kfull{position:fixed;inset:0;z-index:60;background:radial-gradient(90% 70% at 50% 45%,#141c44,#03050d 75%);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
 #kfull .kcard{width:min(96vw,92vh);animation:kcardin .6s cubic-bezier(.2,.8,.2,1) both}
-#kfull .kcount{display:flex;flex-direction:column;align-items:center;gap:18px;color:var(--gold);text-align:center;padding:0 28px}
-#kfull .kcount b{font:500 34vw/1 "Bodoni Moda",serif;animation:kpulse 1s ease-out both}
-#kfull .kcount span{font:500 1rem/1.4 Archivo,sans-serif;letter-spacing:.06em;color:#d8cfb9}
-@keyframes kpulse{from{opacity:0;transform:scale(1.4)}30%{opacity:1}to{transform:scale(1)}}
 #kfull .kbar{position:absolute;left:12%;right:12%;bottom:max(18px,env(safe-area-inset-bottom));height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
 #kfull .kbar i{display:block;height:100%;background:linear-gradient(90deg,#e2b54e,#f6e2a8);transform-origin:left;transition:transform .25s linear}
 @media (prefers-reduced-motion:reduce){.kbb-rev .kbb-card,#kfull .kcard,#kfull .kcount b{animation:none}}
@@ -522,10 +518,11 @@ body.kfull-on{overflow:hidden}
 .k3.grab{cursor:grabbing}
 .k3-in{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
 .k3-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.k3-front{transform:translateZ(3.5px)}
-.k3-back{transform:rotateY(180deg) translateZ(3.5px)}
+.k3{--th:8px}
+.k3-front{transform:translateZ(calc(var(--th) / 2 + .4px))}
+.k3-back{transform:rotateY(180deg) translateZ(calc(var(--th) / 2 + .4px))}
 .k3 .k3-face svg{display:block;width:100%;height:100%;filter:none!important}
-.k3-edge{position:absolute;inset:0;clip-path:polygon(50% .87%,99.17% 37.97%,80.42% 99.13%,19.58% 99.13%,.83% 37.97%);background:linear-gradient(90deg,#6b4a14,#e9c873 30%,#8a6220 55%,#f3d27a 80%,#6b4a14)}
+.k3-edge{position:absolute;inset:0;transform:translateZ(calc(var(--f) * var(--th)));clip-path:polygon(50% .87%,99.17% 37.97%,80.42% 99.13%,19.58% 99.13%,.83% 37.97%);background:linear-gradient(90deg,#5a3c0e,#f2d488 22%,#9a6e1c 45%,#f8e2a0 62%,#7a561c 85%,#4a300a);filter:brightness(var(--l))}
 .k3-glare{position:absolute;inset:0;pointer-events:none;clip-path:polygon(50% .87%,99.17% 37.97%,80.42% 99.13%,19.58% 99.13%,.83% 37.97%);mix-blend-mode:soft-light;
   background:radial-gradient(60% 45% at var(--gx,50%) var(--gy,30%),rgba(255,248,225,.95),rgba(255,248,225,0) 70%),linear-gradient(115deg,transparent 35%,rgba(255,236,190,.35) 48%,rgba(170,200,255,.25) 54%,transparent 66%)}
 .k3-shadow{position:absolute;left:12%;right:12%;bottom:-7%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);filter:blur(4px)}
@@ -534,3 +531,19 @@ body.kfull-on{overflow:hidden}
 #kfull .kcard .k3{width:100%}
 .kbb-rev .kbb-card .k3{width:100%}
 @media (prefers-reduced-motion:reduce){.k3-in{transition:none}}
+
+/* geri sayım */
+#kfull .kcount{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px}
+#kfull .kc-dial{position:relative;width:min(82vw,52vh);aspect-ratio:1;display:grid;place-items:center}
+#kfull .kc-dial::before{content:"";position:absolute;inset:14%;border-radius:50%;background:radial-gradient(closest-side,rgba(226,181,78,.28),rgba(226,181,78,0));animation:kcglow 1s ease-in-out infinite}
+#kfull .kc-ring{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 10px rgba(226,181,78,.35))}
+#kfull .kc-spin{transform-origin:100px 100px;animation:kcspin 12s linear infinite}
+#kfull .kc-spin2{transform-origin:100px 100px;animation:kcspin 20s linear infinite reverse}
+#kfull .kc-n{position:relative;font:600 min(46vw,30vh)/1 "Bodoni Moda",serif;background:linear-gradient(180deg,#fff7dc 10%,#f0cf7a 50%,#a77a22 95%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(226,181,78,.45))}
+#kfull .kc-n.go{animation:kcnum 1s cubic-bezier(.2,.9,.25,1) both}
+#kfull .kc-t{margin-top:4vh;font:500 1.5rem/1.2 "Bodoni Moda",serif;color:#f3e6c4;letter-spacing:.02em}
+#kfull .kc-s{margin-top:10px;font:600 .72rem/1 Archivo,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#c9a45c}
+@keyframes kcspin{to{transform:rotate(360deg)}}
+@keyframes kcglow{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes kcnum{0%{opacity:0;transform:scale(1.9);filter:blur(10px) drop-shadow(0 0 18px rgba(226,181,78,.45))}35%{opacity:1;filter:blur(0) drop-shadow(0 0 28px rgba(226,181,78,.8))}80%{opacity:1;transform:scale(1)}100%{opacity:.15;transform:scale(.86)}}
+@media (prefers-reduced-motion:reduce){#kfull .kc-spin,#kfull .kc-spin2,#kfull .kc-dial::before,#kfull .kc-n.go{animation:none}}

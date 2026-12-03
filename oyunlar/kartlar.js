@@ -122,6 +122,7 @@ function defs() {
     '<radialGradient id="bg' + id + '" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#2f48b8"/><stop offset=".6" stop-color="#1c2f8e"/><stop offset="1" stop-color="#101c5c"/></radialGradient>' +
     '<radialGradient id="ns' + id + '" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#26357e"/><stop offset="1" stop-color="#080d2a"/></radialGradient>' +
     '<linearGradient id="vg' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset=".6" stop-color="#0c1438" stop-opacity="0"/><stop offset="1" stop-color="#0c1438" stop-opacity=".55"/></linearGradient>' +
+    '<radialGradient id="bk' + id + '" cx="50%" cy="55%" r="70%"><stop offset="0" stop-color="#2b3f9e"/><stop offset=".65" stop-color="#16246b"/><stop offset="1" stop-color="#0b1446"/></radialGradient>' +
     '<clipPath id="p' + id + '"><polygon points="' + PENT + '"/></clipPath></defs>';
 }
 function border() {
@@ -145,19 +146,53 @@ function back() {
   return '<svg class="pc" viewBox="0 0 720 690">' + defs() + '<g clip-path="url(#p' + uid + ')"><rect width="720" height="690" fill="url(#bg' + uid + ')"/>' + sky(99) + wall() + arch({ n: '?' }, null).replace('>?</text>', '>?</text>') + '</g>' + border() +
     '<g><path d="M150 596H570l-16 34 16 34H150l16-34z" fill="url(#pl' + uid + ')" stroke="#6b4a14" stroke-width="2"/><text x="360" y="642" text-anchor="middle" font-family="Bodoni Moda" font-style="italic" font-weight="600" font-size="36" fill="#2a1a0c">Kim Bu Büyücü?</text></g></svg>';
 }
+/* Arka yüz: Çikolatalı Kurbağa kartı arkası (özgün çizim) — gilyoş desen, altın madalyon içinde kurbağa, kurdele, kart numarası */
+function frog(id) {
+  const g = 'url(#g' + id + ')', dk = '#5c3d0e';
+  return '<g stroke="' + dk + '" stroke-width="2.2" stroke-linejoin="round">' +
+    '<ellipse cx="-46" cy="34" rx="34" ry="20" transform="rotate(-24 -46 34)" fill="' + g + '"/><ellipse cx="46" cy="34" rx="34" ry="20" transform="rotate(24 46 34)" fill="' + g + '"/>' +
+    '<ellipse cx="0" cy="22" rx="56" ry="40" fill="' + g + '"/>' +
+    '<ellipse cx="-24" cy="58" rx="15" ry="7" fill="' + g + '"/><ellipse cx="24" cy="58" rx="15" ry="7" fill="' + g + '"/>' +
+    '<path d="M-30 58v-6M-24 59v-7M-18 58v-6M18 58v-6M24 59v-7M30 58v-6" stroke-width="1.6"/>' +
+    '<ellipse cx="0" cy="-16" rx="46" ry="28" fill="' + g + '"/>' +
+    '<circle cx="-26" cy="-38" r="15" fill="' + g + '"/><circle cx="26" cy="-38" r="15" fill="' + g + '"/>' +
+    '<circle cx="-26" cy="-38" r="6.5" fill="#2a1a0c" stroke="none"/><circle cx="26" cy="-38" r="6.5" fill="#2a1a0c" stroke="none"/><circle cx="-24" cy="-40.5" r="2" fill="#fff3c8" stroke="none"/><circle cx="28" cy="-40.5" r="2" fill="#fff3c8" stroke="none"/>' +
+    '<path d="M-28 -10Q0 6 28 -10" fill="none"/><path d="M-30 14Q0 26 30 14" fill="none" stroke-width="1.4" opacity=".7"/>' +
+    '<path d="M-34 -8c-6 2-8 6-6 10M34 -8c6 2 8 6 6 10" fill="none" stroke-width="1.4" opacity=".7"/></g>';
+}
+function backFrog(d) {
+  uid = 'kb' + (++N); const id = uid;
+  const no = d ? DECK.indexOf(d) + 1 : 0;
+  let gu = ''; for (let i = 0; i < 36; i++) gu += '<ellipse cx="0" cy="0" rx="150" ry="58" transform="rotate(' + (i * 5) + ')"/>';
+  let gu2 = ''; for (let i = 0; i < 48; i++) gu2 += '<circle cx="' + (Math.cos(i / 48 * Math.PI * 2) * 205).toFixed(1) + '" cy="' + (Math.sin(i / 48 * Math.PI * 2) * 205).toFixed(1) + '" r="40"/>';
+  const ribbon = '<g transform="translate(360 204)"><path d="M-190 -24H190l-16 24 16 24H-190l16-24z" fill="url(#pl' + id + ')" stroke="#6b4a14" stroke-width="2"/>' +
+    '<path d="M-174 -15H174l-10 15 10 15H-174l10-15z" fill="none" stroke="#6b4a14" stroke-width="1" opacity=".5"/>' +
+    '<text y="9" text-anchor="middle" font-family="Bodoni Moda" font-weight="700" font-size="24" letter-spacing="2.5" fill="#2a1a0c">ÇİKOLATALI KURBAĞA</text></g>';
+  return '<svg class="pc" viewBox="0 0 720 690">' + defs() +
+    '<g clip-path="url(#p' + id + ')"><rect width="720" height="690" fill="url(#bk' + id + ')"/>' +
+    '<g transform="translate(360 395)" fill="none" stroke="#e2b54e" stroke-width=".9" opacity=".22">' + gu + gu2 + '</g>' +
+    sky(7).replace(/opacity="[\d.]+"/g, 'opacity=".35"') + '</g>' + border() + ribbon +
+    '<g transform="translate(360 390)"><circle r="128" fill="url(#bk' + id + ')" stroke="url(#g' + id + ')" stroke-width="9"/><circle r="116" fill="none" stroke="url(#g' + id + ')" stroke-width="2"/>' +
+    '<circle r="104" fill="none" stroke="url(#g' + id + ')" stroke-width="5" stroke-dasharray="0 13" stroke-linecap="round"/>' +
+    Array.from({ length: 8 }, (_, i) => '<path transform="rotate(' + (i * 45) + ') translate(0 -128)" d="M0-14l7 14-7 14-7-14z" fill="url(#g' + id + ')" stroke="#6b4a14" stroke-width="1.2"/>').join('') +
+    '<g transform="translate(0 6) scale(1.05)">' + frog(id) + '</g></g>' +
+    '<text x="360" y="552" text-anchor="middle" font-family="EB Garamond" font-style="italic" font-weight="500" font-size="30" fill="#f3e2b0">Ünlü Cadılar ve Büyücüler</text>' +
+    '<g transform="translate(360 588)"><path d="M-120 0H-30M30 0H120" stroke="url(#g' + id + ')" stroke-width="2"/>' + star(0, 0, 11, 1) + '</g>' +
+    (no ? '<text x="360" y="630" text-anchor="middle" font-family="Archivo" font-weight="600" font-size="19" letter-spacing="5" fill="#e2b54e">KART ' + String(no).padStart(2, '0') + ' / ' + DECK.length + '</text>' : '') + '</svg>';
+}
 // isim plakasına sığdır (SVG belgeye eklendikten sonra çağrılır)
 function fit(root) {
   (root || document).querySelectorAll('.pn').forEach((t) => { let s = 44; t.setAttribute('font-size', s); while (t.getComputedTextLength() > 370 && s > 14) { s -= 1; t.setAttribute('font-size', s); } });
 }
 /* ---------- 3D kart: kalınlık, ön/arka yüz, parlama; eğme (jiroskop) ve parmakla çevirme ---------- */
-const EDGE = 7; // kenar katmanı sayısı (kalınlık hissi)
+const EDGE = 14; // kenar katmanı sayısı (kalınlık)
 function card3d(d, opt) {
   opt = opt || {};
-  let edges = ''; for (let i = 0; i < EDGE; i++) edges += '<i class="k3-edge" style="transform:translateZ(' + (i - (EDGE - 1) / 2).toFixed(1) + 'px)"></i>';
-  return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + '>' +
+  let edges = ''; for (let i = 0; i < EDGE; i++) edges += '<i class="k3-edge" style="--f:' + (i / (EDGE - 1) - .5).toFixed(3) + ';--l:' + (1 - Math.abs(i / (EDGE - 1) - .5) * .9).toFixed(2) + '"></i>';
+  return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + (opt.rest ? ' data-rest="1"' : '') + '>' +
     '<div class="k3-shadow"></div><div class="k3-in">' + edges +
     '<div class="k3-face k3-front">' + card(d) + '<i class="k3-glare"></i></div>' +
-    '<div class="k3-face k3-back">' + back() + '<i class="k3-glare"></i></div></div></div>';
+    '<div class="k3-face k3-back">' + backFrog(d) + '<i class="k3-glare"></i></div></div></div>';
 }
 // jiroskop: tek dinleyici, tüm kartlar paylaşır
 const tilt = { x: 0, y: 0, on: false, g0: null, b0: null };
@@ -182,7 +217,8 @@ function animate(root) {
   (root || document).querySelectorAll('.k3:not([data-live])').forEach((el) => {
     el.dataset.live = '1';
     const inner = el.querySelector('.k3-in'), sh = el.querySelector('.k3-shadow'), glares = el.querySelectorAll('.k3-glare');
-    const useTilt = el.dataset.tilt !== '0';
+    const useTilt = el.dataset.tilt !== '0', rest = el.dataset.rest ? { x: 7, y: -16 } : { x: 0, y: 0 };
+    const size = () => el.style.setProperty('--th', Math.max(4, el.offsetWidth * .03).toFixed(1) + 'px'); size(); addEventListener('resize', size);
     let rot = el.dataset.intro ? -540 : 0, vel = 0, target = 0, drag = null, tx = 0, ty = 0, t0 = performance.now();
     if (el.dataset.drag) {
       el.addEventListener('pointerdown', (e) => { motion(); drag = { x: e.clientX, r: rot, t: e.timeStamp, lx: e.clientX }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
@@ -194,8 +230,9 @@ function animate(root) {
       if (!el.isConnected) return;
       if (!drag) { vel *= .9; rot += (target - rot) * .09 + vel * .1; if (Math.abs(target - rot) < .05) rot = target; }
       let gx = 0, gy = 0;
-      if (useTilt && tilt.on) { gx = tilt.x; gy = tilt.y; }
-      else if (el.dataset.sway) { const t = (now - t0) / 1000; gy = Math.sin(t * .7) * 14; gx = Math.sin(t * .5 + 1) * 5; }
+      if (el.dataset.sway || (el.dataset.rest && !tilt.on)) { const t = (now - t0) / 1000; gy = Math.sin(t * .7) * (el.dataset.sway ? 16 : 8); gx = Math.sin(t * .5 + 1) * 4; }
+      if (useTilt && tilt.on) { gx += tilt.x; gy += tilt.y; }
+      gx += rest.x; gy += rest.y;
       tx += (gx - tx) * .15; ty += (gy - ty) * .15;
       const ry = rot + ty;
       inner.style.transform = 'rotateX(' + tx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';

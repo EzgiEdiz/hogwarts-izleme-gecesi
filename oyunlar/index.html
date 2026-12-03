@@ -259,7 +259,21 @@ function kbbOverlay() {
   const left = kbbL.count - Date.now();
   if (left > 0) {
     const n = Math.ceil(left / 1000);
-    if (kbbL.shown !== 'c' + n) { kfull.innerHTML = '<div class="kcount"><b class="num">' + n + '</b><span>Telefonu alnına koy, ekran dışarı baksın</span></div>'; kbbL.shown = 'c' + n; buzz(25); }
+    if (!kbbL.shown.startsWith('c')) {
+      let ticks = ''; for (let i = 0; i < 60; i++) ticks += '<line x1="100" y1="' + (i % 5 ? 9 : 5) + '" x2="100" y2="15" transform="rotate(' + (i * 6) + ' 100 100)"/>';
+      let runes = ''; for (let i = 0; i < 12; i++) runes += '<path transform="rotate(' + (i * 30) + ' 100 100) translate(100 27)" d="M0-4l3 4-3 4-3-4z"/>';
+      kfull.innerHTML = '<div class="kcount"><div class="kc-dial"><svg class="kc-ring" viewBox="0 0 200 200" aria-hidden="true">' +
+        '<defs><linearGradient id="kcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#e2b54e"/><stop offset="1" stop-color="#9a6e1c"/></linearGradient></defs>' +
+        '<g class="kc-spin" stroke="url(#kcg)" stroke-width="1.2">' + ticks + '</g><g class="kc-spin2" fill="url(#kcg)">' + runes + '</g>' +
+        '<circle cx="100" cy="100" r="80" fill="none" stroke="rgba(226,181,78,.18)" stroke-width="3"/>' +
+        '<circle class="kc-arc" cx="100" cy="100" r="80" fill="none" stroke="url(#kcg)" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 100 100)"/></svg>' +
+        '<b class="kc-n num" id="kcn"></b></div><span class="kc-t">Telefonu alnına koy</span><span class="kc-s">Ekran dışarı baksın</span></div>';
+    }
+    if (kbbL.shown !== 'c' + n) {
+      const b = $('#kcn'); b.textContent = n; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+      const arc = kfull.querySelector('.kc-arc'); arc.style.transition = 'none'; arc.style.strokeDashoffset = String((3 - n) / 3 * 100); void arc.getBoundingClientRect(); arc.style.transition = 'stroke-dashoffset 1s linear'; arc.style.strokeDashoffset = String((4 - n) / 3 * 100);
+      kbbL.shown = 'c' + n; buzz(n === 1 ? [40, 30, 40] : 30);
+    }
     return;
   }
   const key = 'card' + k.card;
@@ -277,7 +291,7 @@ function vKbb() {
   if (k.step === 'found' && k.last) {
     const w = k.last.id === me.id, d = D[k.last.c];
     return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">' + (w ? 'Buldun!' : esc(pn(k.last.id)) + ' buldu') + '</div>' +
-      '<div class="kmini">' + KBB.card3d(d, { drag: true, intro: true }) + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' + '<p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p></div>';
+      '<div class="kmini">' + KBB.card3d(d, { drag: true, intro: true, rest: true }) + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' + '<p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p></div>';
   }
   if (!k.cur) return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">Kartlar telefonlarda</div><p class="sub">Sırası gelen telefonunu alnına koyar, kart ekranında açılır. Kendi kartına bakmak yok.</p></div>' + standings();
   if (k.cur === me.id) {
@@ -289,8 +303,8 @@ function vKbb() {
   }
   const g = '<div class="kwho"><span class="avw">' + avatar(pav(k.cur)) + '</span><span>' + esc(pn(k.cur)) + '</span>' + (k.run || k.out ? '<span class="ring ph-ring sm' + (k.out ? ' out' : '') + '" id="kt">' + ringSVG() + '<b class="num">' + fmt(k.out ? 0 : Math.min(k.total, k.ends - Date.now())) + '</b></span>' : '') + '</div>';
   if (k.step === 'wait') return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div>' + g + '<p class="sub">' + esc(pn(k.cur)) + ' telefonunu alnına koyuyor. Kartı birazdan burada da göreceksin.</p></div>';
-  return '<div class="kbb-ph kplay">' + g + '<div class="kmini">' + (k.card != null ? KBB.card3d(D[k.card], { drag: true }) : '') + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' +
-    '<p class="sub center">' + (k.out ? 'Süre doldu.' : 'Sadece “evet”, “hayır” ya da “önemli değil”.') + '</p>' +
+  return '<div class="kbb-ph kplay">' + g + '<div class="kmini">' + (k.card != null ? KBB.card3d(D[k.card], { drag: true, rest: true }) : '') + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' +
+    (k.out ? '<p class="sub center">Süre doldu.</p>' : '') +
     '<div class="kbtns"><button class="cta" data-k="found">Buldu</button><button class="btn" data-k="pass">' + (k.out ? 'Sıradaki' : 'Bilemedi, sıradaki') + '</button></div></div>';
 }
 /* ---------- Quiz ---------- */
