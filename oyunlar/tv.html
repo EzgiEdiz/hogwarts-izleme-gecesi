@@ -662,12 +662,12 @@ function vDe() {
   const d = G.de, ps = plist();
   const head = topline('Ölüm Yiyen Kim?', d.night ? (d.ph === 'night' ? d.night + '. gece' : d.night + '. gün') : '');
   if (d.ph === 'idle') {
-    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">IV · Dizi öncesi</span><h1>Aramızda <em>biri</em> var</h1>' +
-      '<p class="lede">Anlatıcı telefonlar. Gece herkes telefonuna bakar ve bir seçim yapar, kimin ne yaptığı belli olmaz. Gündüz tartışılır, oylanır. Ölüm Yiyenler Azkaban’a gidene ya da Hogwarts’ı ele geçirene kadar sürer.</p>' +
-      '<div class="setting">Ölüm Yiyen sayısı <button class="seg' + (d.nDE === 1 ? ' on' : '') + '" data-nde="1">1</button><button class="seg' + (d.nDE === 2 ? ' on' : '') + '" data-nde="2">2</button>' +
-      '<span class="muted">' + (ps.length < 6 && d.nDE === 2 ? '6 kişiden azsa 1 olur' : '') + '</span></div></div>' +
+    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">IV · Gizli roller</span><h1>Aramızda <em>hain</em> var</h1>' +
+      '<p class="lede">Herkese telefonda gizli bir rol gelir. Geceleri Ölüm Yiyenler birini taşlaştırır, gündüz konuşup en şüpheli kişiyi oyla Azkaban’a gönderirsiniz. Hepsi yakalanırsa Hogwarts kazanır.</p>' +
+      '<div class="setting">Kaç Ölüm Yiyen olsun? <button class="seg' + (d.nDE === 1 ? ' on' : '') + '" data-nde="1">1</button><button class="seg' + (d.nDE === 2 ? ' on' : '') + '" data-nde="2">2</button>' +
+      '<span class="muted">' + (ps.length < 6 && d.nDE === 2 ? '6 kişiden azsanız tek Ölüm Yiyen olur' : '') + '</span></div></div>' +
       '<div class="intro-r"><table class="roles">' + ['oy', 'leg', 'sif', 'ogr'].map((r) => '<tr><th class="serif">' + ROLES[r].n + '</th><td>' + ROLES[r].d + '</td></tr>').join('') + '</table>' +
-      '<p class="muted">Kazanan taraf kişi başı ' + PTS.deWin + ' puan (Ölüm Yiyenler ' + PTS.deWinOY + '), sona kadar ayakta kalan +' + PTS.deAlive + '.</p></div></div>' + rosterBar();
+      '<p class="muted">Kazanan taraftaki herkes ' + PTS.deWin + ' puan alır (Ölüm Yiyenler ' + PTS.deWinOY + '). Sona kadar taşlaşmayan +' + PTS.deAlive + '.</p></div></div>' + rosterBar();
   }
   const circle = deCircle();
   if (d.ph === 'deal') {

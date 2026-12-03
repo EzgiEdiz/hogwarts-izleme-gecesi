@@ -194,10 +194,10 @@
 
   /* ---------- Ölüm Yiyen rolleri ---------- */
   const ROLES = {
-    oy: { n: 'Ölüm Yiyen', p: 'Ölüm Yiyenler', d: 'Eşini tanıyorsun. Her gece birlikte bir kişiyi taşlaştırırsınız. Gündüz masum görün.', side: 'oy' },
-    leg: { n: 'Legilimens', d: 'Her gece bir kişinin zihnine bakar, Ölüm Yiyen olup olmadığını öğrenirsin. Bildiğini nasıl kullanacağın sana kalmış.', side: 'hg' },
+    oy: { n: 'Ölüm Yiyen', p: 'Ölüm Yiyenler', d: 'Her gece birini taşlaştırırsın; iki kişiyseniz birbirinizi bilir, birlikte seçersiniz. Gündüz masum rolü yap.', side: 'oy' },
+    leg: { n: 'Legilimens', d: 'Her gece birinin zihnini okur, Ölüm Yiyen olup olmadığını öğrenirsin. Bunu belli etmeden diğerlerini yönlendir.', side: 'hg' },
     sif: { n: 'Şifacı', d: 'Her gece bir kişiyi korursun; o gece taşlaşmaz. Kendini iki gece üst üste koruyamazsın.', side: 'hg' },
-    ogr: { n: 'Hogwarts öğrencisi', d: 'Gece uyursun. Gündüz dikkatle dinle, Ölüm Yiyenleri oylarınla Azkaban’a gönder.', side: 'hg' }
+    ogr: { n: 'Hogwarts öğrencisi', d: 'Özel gücün yok. Gündüz dikkatle dinle, oyunla Ölüm Yiyenleri Azkaban’a gönder.', side: 'hg' }
   };
   function dealRoles(ids, nDE) {
     const pool = [];
