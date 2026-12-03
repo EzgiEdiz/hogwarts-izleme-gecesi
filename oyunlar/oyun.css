@@ -515,3 +515,22 @@ body.kfull-on{overflow:hidden}
 #kfull .kcard{width:min(84vw,56vh);margin:0 auto}
 #kfull .kname{width:94vw;text-align:center;font-family:"Bodoni Moda",serif;font-weight:700;line-height:1;text-transform:uppercase;letter-spacing:.02em;
   background:linear-gradient(180deg,#fff4d2 15%,#e2b54e 85%);-webkit-background-clip:text;background-clip:text;color:transparent;text-wrap:balance;overflow-wrap:normal}
+
+/* ---------- 3D kart ---------- */
+.k3{position:relative;width:100%;aspect-ratio:720/690;perspective:900px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.k3[data-drag]{cursor:grab;touch-action:none}
+.k3.grab{cursor:grabbing}
+.k3-in{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.k3-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.k3-front{transform:translateZ(3.5px)}
+.k3-back{transform:rotateY(180deg) translateZ(3.5px)}
+.k3 .k3-face svg{display:block;width:100%;height:100%;filter:none!important}
+.k3-edge{position:absolute;inset:0;clip-path:polygon(50% .87%,99.17% 37.97%,80.42% 99.13%,19.58% 99.13%,.83% 37.97%);background:linear-gradient(90deg,#6b4a14,#e9c873 30%,#8a6220 55%,#f3d27a 80%,#6b4a14)}
+.k3-glare{position:absolute;inset:0;pointer-events:none;clip-path:polygon(50% .87%,99.17% 37.97%,80.42% 99.13%,19.58% 99.13%,.83% 37.97%);mix-blend-mode:soft-light;
+  background:radial-gradient(60% 45% at var(--gx,50%) var(--gy,30%),rgba(255,248,225,.95),rgba(255,248,225,0) 70%),linear-gradient(115deg,transparent 35%,rgba(255,236,190,.35) 48%,rgba(170,200,255,.25) 54%,transparent 66%)}
+.k3-shadow{position:absolute;left:12%;right:12%;bottom:-7%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);filter:blur(4px)}
+.k3-hint{font:500 .72rem/1 Archivo,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:14px;display:flex;align-items:center;gap:8px;justify-content:center}
+.k3-hint svg{width:22px;height:12px}
+#kfull .kcard .k3{width:100%}
+.kbb-rev .kbb-card .k3{width:100%}
+@media (prefers-reduced-motion:reduce){.k3-in{transition:none}}

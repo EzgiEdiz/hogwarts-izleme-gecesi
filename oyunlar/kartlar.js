@@ -149,5 +149,64 @@ function back() {
 function fit(root) {
   (root || document).querySelectorAll('.pn').forEach((t) => { let s = 44; t.setAttribute('font-size', s); while (t.getComputedTextLength() > 370 && s > 14) { s -= 1; t.setAttribute('font-size', s); } });
 }
-window.KBB = { DECK, card, back, fit, slug };
+/* ---------- 3D kart: kalınlık, ön/arka yüz, parlama; eğme (jiroskop) ve parmakla çevirme ---------- */
+const EDGE = 7; // kenar katmanı sayısı (kalınlık hissi)
+function card3d(d, opt) {
+  opt = opt || {};
+  let edges = ''; for (let i = 0; i < EDGE; i++) edges += '<i class="k3-edge" style="transform:translateZ(' + (i - (EDGE - 1) / 2).toFixed(1) + 'px)"></i>';
+  return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + '>' +
+    '<div class="k3-shadow"></div><div class="k3-in">' + edges +
+    '<div class="k3-face k3-front">' + card(d) + '<i class="k3-glare"></i></div>' +
+    '<div class="k3-face k3-back">' + back() + '<i class="k3-glare"></i></div></div></div>';
+}
+// jiroskop: tek dinleyici, tüm kartlar paylaşır
+const tilt = { x: 0, y: 0, on: false, g0: null, b0: null };
+function onOri(e) {
+  if (e.gamma == null) return;
+  if (tilt.g0 == null) { tilt.g0 = e.gamma; tilt.b0 = e.beta; }
+  // taban açısı yavaşça kayar: telefonu nasıl tutarsan tut, sıfır orası olur
+  tilt.g0 += (e.gamma - tilt.g0) * .015; tilt.b0 += (e.beta - tilt.b0) * .015;
+  tilt.y = Math.max(-38, Math.min(38, (e.gamma - tilt.g0) * 1.1));
+  tilt.x = Math.max(-24, Math.min(24, -(e.beta - tilt.b0) * .7));
+  tilt.on = true;
+}
+let motionAsked = false;
+function motion() {
+  if (motionAsked) return; motionAsked = true;
+  const D = window.DeviceOrientationEvent;
+  // iOS izin ister (dokunuşla); diğerlerinde olaylar zaten gelir
+  if (D && typeof D.requestPermission === 'function') try { D.requestPermission().catch(() => {}); } catch (e) {}
+}
+addEventListener('deviceorientation', onOri);
+function animate(root) {
+  (root || document).querySelectorAll('.k3:not([data-live])').forEach((el) => {
+    el.dataset.live = '1';
+    const inner = el.querySelector('.k3-in'), sh = el.querySelector('.k3-shadow'), glares = el.querySelectorAll('.k3-glare');
+    const useTilt = el.dataset.tilt !== '0';
+    let rot = el.dataset.intro ? -540 : 0, vel = 0, target = 0, drag = null, tx = 0, ty = 0, t0 = performance.now();
+    if (el.dataset.drag) {
+      el.addEventListener('pointerdown', (e) => { motion(); drag = { x: e.clientX, r: rot, t: e.timeStamp, lx: e.clientX }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
+      el.addEventListener('pointermove', (e) => { if (!drag) return; const dt = Math.max(1, e.timeStamp - drag.t); vel = (e.clientX - drag.lx) * .55 / dt * 16; drag.lx = e.clientX; drag.t = e.timeStamp; rot = drag.r + (e.clientX - drag.x) * .55; });
+      const up = () => { if (!drag) return; drag = null; el.classList.remove('grab'); target = Math.round((rot + vel * 9) / 180) * 180; };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    }
+    const loop = (now) => {
+      if (!el.isConnected) return;
+      if (!drag) { vel *= .9; rot += (target - rot) * .09 + vel * .1; if (Math.abs(target - rot) < .05) rot = target; }
+      let gx = 0, gy = 0;
+      if (useTilt && tilt.on) { gx = tilt.x; gy = tilt.y; }
+      else if (el.dataset.sway) { const t = (now - t0) / 1000; gy = Math.sin(t * .7) * 14; gx = Math.sin(t * .5 + 1) * 5; }
+      tx += (gx - tx) * .15; ty += (gy - ty) * .15;
+      const ry = rot + ty;
+      inner.style.transform = 'rotateX(' + tx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
+      const n = ((ry % 360) + 540) % 360 - 180; // -180..180, 0 = ön yüz
+      const lx = 50 - Math.sin(ry * Math.PI / 180) * 60, ly = 30 + tx * 1.6;
+      glares.forEach((g) => { g.style.setProperty('--gx', lx.toFixed(1) + '%'); g.style.setProperty('--gy', ly.toFixed(1) + '%'); g.style.opacity = (.35 + Math.min(.45, Math.abs(Math.sin(ry * Math.PI / 180)) * .5 + Math.abs(tx) / 60)).toFixed(2); });
+      sh.style.transform = 'translateX(' + (-ty * .5).toFixed(1) + '%) scaleX(' + (.55 + .45 * Math.abs(Math.cos(n * Math.PI / 180))).toFixed(3) + ')';
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+}
+window.KBB = { DECK, card, back, fit, slug, card3d, animate, motion };
 })();

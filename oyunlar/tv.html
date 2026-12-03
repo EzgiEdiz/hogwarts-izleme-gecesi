@@ -597,7 +597,7 @@ function vKbb() {
   let center;
   if (k.step === 'found' && k.last && P(k.last.id)) {
     const w = P(k.last.id), d = DECK[k.last.c];
-    center = '<div class="kbb-c kbb-rev"><span class="eyebrow">Buldu</span><div class="kbb-card">' + KBB.card(d) + '</div>' +
+    center = '<div class="kbb-c kbb-rev"><span class="eyebrow">Buldu</span><div class="kbb-card">' + KBB.card3d(d, { intro: true, sway: true, tilt: false }) + '</div>' +
       '<div class="kbb-who"><span class="avw">' + avatar(w.av) + '</span><span class="serif">' + esc(w.name) + '</span></div>' +
       '<p class="lede">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> · ' + HOUSES[w.house].n : 'Bina belli olmadığı için puan yazılmadı') + '</p>' +
       '<div class="kbb-act"><button class="btn primary" data-a="kbbnext">Sıradaki <kbd>→</kbd></button></div></div>';
@@ -833,7 +833,7 @@ function render() {
   document.body.dataset.view = G.view;
   const fn = { hub: vHub, sort: vSort, kbb: vKbb, potion: vPotion, de: vDe, cup: vCup, quiz: vQuiz }[G.view] || vHub;
   screen.innerHTML = fn();
-  if (G.view === 'kbb') KBB.fit(screen);
+  if (G.view === 'kbb') { KBB.fit(screen); KBB.animate(screen); }
   renderFx();
   renderAmb();
   if (G.view === 'hub') afterHub();

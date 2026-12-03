@@ -58,6 +58,7 @@ function start() {
   });
   render();
   document.addEventListener('pointerdown', keepAwake, { once: true });
+  document.addEventListener('click', () => KBB.motion(), { once: true });
 }
 function onStatus(s) { online = s === 'online'; renderBar(); }
 function revive() { if (client && !client.connected) client.reconnect(); else send({ t: 'hello', id: me.id }); }
@@ -130,7 +131,7 @@ function renderLight() {
   renderBar();
   if (!S || !me.joined || !mine() || editing) { if (!$('#nm')) render(); else updateTaken(); return; }
   if (S.view === 'sort' && S.sort && S.sort.ph === 'test') { const w = $('#sortwait'); if (w) w.innerHTML = sortWaitHTML(); return; }
-  if (S.view === 'de' || S.view === 'hub' || S.view === 'cup' || S.view === 'potion' || S.view === 'kbb') { if (!holdRole) render(); }
+  if (S.view === 'de' || S.view === 'hub' || S.view === 'cup' || S.view === 'potion') { if (!holdRole) render(); }
 }
 
 function vCode() {
@@ -264,8 +265,8 @@ function kbbOverlay() {
   const key = 'card' + k.card;
   if (kbbL.shown !== key) {
     const d = KBB.DECK[k.card];
-    kfull.innerHTML = '<div class="kcard">' + KBB.card(d) + '</div><div class="kname" lang="en">' + esc(d.n).split(' ').map((w) => '<span lang="' + (/[çğıöşüÇĞİÖŞÜ]/.test(w) ? 'tr' : 'en') + '">' + w + '</span>').join(' ') + '</div><div class="kbar"><i id="kbarf"></i></div>';
-    KBB.fit(kfull);
+    kfull.innerHTML = '<div class="kcard">' + KBB.card3d(d) + '</div><div class="kname" lang="en">' + esc(d.n).split(' ').map((w) => '<span lang="' + (/[çğıöşüÇĞİÖŞÜ]/.test(w) ? 'tr' : 'en') + '">' + w + '</span>').join(' ') + '</div><div class="kbar"><i id="kbarf"></i></div>';
+    KBB.fit(kfull); KBB.animate(kfull);
     const nm = kfull.querySelector('.kname'); let fs = 15; nm.style.fontSize = fs + 'vw'; while ((nm.scrollWidth > nm.clientWidth + 1 || nm.offsetHeight > innerHeight * .26) && fs > 7) { fs -= .5; nm.style.fontSize = fs + 'vw'; } kbbL.shown = key; buzz([60, 40, 60]);
   }
   const f = $('#kbarf'); if (f && k.run) f.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (k.ends - Date.now()) / k.total)) + ')';
@@ -276,7 +277,7 @@ function vKbb() {
   if (k.step === 'found' && k.last) {
     const w = k.last.id === me.id, d = D[k.last.c];
     return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">' + (w ? 'Buldun!' : esc(pn(k.last.id)) + ' buldu') + '</div>' +
-      '<div class="kmini">' + KBB.card(d) + '</div><p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p></div>';
+      '<div class="kmini">' + KBB.card3d(d, { drag: true, intro: true }) + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' + '<p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p></div>';
   }
   if (!k.cur) return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">Kartlar telefonlarda</div><p class="sub">Sırası gelen telefonunu alnına koyar, kart ekranında açılır. Kendi kartına bakmak yok.</p></div>' + standings();
   if (k.cur === me.id) {
@@ -288,7 +289,7 @@ function vKbb() {
   }
   const g = '<div class="kwho"><span class="avw">' + avatar(pav(k.cur)) + '</span><span>' + esc(pn(k.cur)) + '</span>' + (k.run || k.out ? '<span class="ring ph-ring sm' + (k.out ? ' out' : '') + '" id="kt">' + ringSVG() + '<b class="num">' + fmt(k.out ? 0 : Math.min(k.total, k.ends - Date.now())) + '</b></span>' : '') + '</div>';
   if (k.step === 'wait') return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div>' + g + '<p class="sub">' + esc(pn(k.cur)) + ' telefonunu alnına koyuyor. Kartı birazdan burada da göreceksin.</p></div>';
-  return '<div class="kbb-ph kplay">' + g + '<div class="kmini">' + (k.card != null ? KBB.card(D[k.card]) : '') + '</div>' +
+  return '<div class="kbb-ph kplay">' + g + '<div class="kmini">' + (k.card != null ? KBB.card3d(D[k.card], { drag: true }) : '') + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' +
     '<p class="sub center">' + (k.out ? 'Süre doldu.' : 'Sadece “evet”, “hayır” ya da “önemli değil”.') + '</p>' +
     '<div class="kbtns"><button class="cta" data-k="found">Buldu</button><button class="btn" data-k="pass">' + (k.out ? 'Sıradaki' : 'Bilemedi, sıradaki') + '</button></div></div>';
 }
@@ -402,8 +403,8 @@ function bindView() {
     rc.addEventListener('contextmenu', (ev) => ev.preventDefault());
   }
   if (S.view === 'kbb') {
-    KBB.fit(main);
-    const kr = $('#kready'); if (kr) kr.onclick = () => { const k = S.kbb; kbbL.armed = kTurn(k); kbbL.count = Date.now() + 3000; if (k.step === 'wait') send({ t: 'kbb', id: me.id, a: 'ready' }); else kbbL.count = Date.now() + 3000; keepAwake(); kbbOverlay(); };
+    KBB.fit(main); KBB.animate(main);
+    const kr = $('#kready'); if (kr) kr.onclick = () => { const k = S.kbb; kbbL.armed = kTurn(k); kbbL.count = Date.now() + 3000; if (k.step === 'wait') send({ t: 'kbb', id: me.id, a: 'ready' }); else kbbL.count = Date.now() + 3000; keepAwake(); KBB.motion(); kbbOverlay(); };
     main.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { send({ t: 'kbb', id: me.id, a: b.dataset.k }); main.querySelectorAll('[data-k]').forEach((x) => x.disabled = true); buzz(20); });
   }
   const r = $('#ready'); if (r) r.onclick = () => { send({ t: 'ready', id: me.id }); r.disabled = true; r.textContent = 'Hazırsın'; buzz(20); };
