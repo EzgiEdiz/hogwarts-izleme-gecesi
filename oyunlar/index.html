@@ -254,6 +254,7 @@ const kTurn = (k) => k.cur + ':' + k.card + ':' + k.att;
 function kbbOverlay() {
   const k = S && S.view === 'kbb' && S.kbb;
   const mineTurn = k && k.cur === me.id && k.card != null;
+  if (mineTurn && k.step === 'play' && kbbL.armed !== kTurn(k)) { kbbL.armed = kTurn(k); kbbL.count = 0; } // sayfa yenilendiyse süre ekranına dön
   if (!mineTurn || !['play', 'wait'].includes(k.step) || kbbL.armed !== kTurn(k)) { kbbL.count = 0; if (!kfull.hidden) { kfull.hidden = true; kfull.innerHTML = ''; kbbL.shown = ''; document.body.classList.remove('kfull-on'); } return; }
   document.body.classList.add('kfull-on'); kfull.hidden = false;
   const left = kbbL.count - Date.now();
@@ -267,7 +268,7 @@ function kbbOverlay() {
         '<g class="kc-spin" stroke="url(#kcg)" stroke-width="1.2">' + ticks + '</g><g class="kc-spin2" fill="url(#kcg)">' + runes + '</g>' +
         '<circle cx="100" cy="100" r="80" fill="none" stroke="rgba(226,181,78,.18)" stroke-width="3"/>' +
         '<circle class="kc-arc" cx="100" cy="100" r="80" fill="none" stroke="url(#kcg)" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 100 100)"/></svg>' +
-        '<b class="kc-n num" id="kcn"></b></div><span class="kc-t">Telefonu alnına koy</span><span class="kc-s">Ekran dışarı baksın</span></div>';
+        '<b class="kc-n num" id="kcn"></b></div><span class="kc-t">TV’ye sırtını dön</span><span class="kc-s">Kart TV’de açılıyor</span></div>';
     }
     if (kbbL.shown !== 'c' + n) {
       const b = $('#kcn'); b.textContent = n; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
@@ -276,14 +277,17 @@ function kbbOverlay() {
     }
     return;
   }
-  const key = 'card' + k.card;
-  if (kbbL.shown !== key) {
-    const d = KBB.DECK[k.card];
-    kfull.innerHTML = '<div class="kcard">' + KBB.card3d(d) + '</div><div class="kname" lang="en">' + esc(d.n).split(' ').map((w) => '<span lang="' + (/[çğıöşüÇĞİÖŞÜ]/.test(w) ? 'tr' : 'en') + '">' + w + '</span>').join(' ') + '</div><div class="kbar"><i id="kbarf"></i></div>';
-    KBB.fit(kfull); KBB.animate(kfull);
-    const nm = kfull.querySelector('.kname'); let fs = 15; nm.style.fontSize = fs + 'vw'; while ((nm.scrollWidth > nm.clientWidth + 1 || nm.offsetHeight > innerHeight * .26) && fs > 7) { fs -= .5; nm.style.fontSize = fs + 'vw'; } kbbL.shown = key; buzz([60, 40, 60]);
+  if (kbbL.shown !== 'turn') {
+    kfull.innerHTML = '<div class="kcount kturn"><div class="kc-dial"><svg class="kc-ring" viewBox="0 0 200 200" aria-hidden="true">' +
+      '<defs><linearGradient id="kcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#e2b54e"/><stop offset="1" stop-color="#9a6e1c"/></linearGradient></defs>' +
+      '<circle cx="100" cy="100" r="80" fill="none" stroke="rgba(226,181,78,.18)" stroke-width="3"/>' +
+      '<circle class="kc-arc" id="ktarc" cx="100" cy="100" r="80" fill="none" stroke="url(#kcg)" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 100 100)"/></svg>' +
+      '<b class="kc-n kc-time num" id="ktn"></b></div><span class="kc-t">Kim olduğunu bul</span><span class="kc-s">TV’ye bakmak yok</span></div>';
+    kbbL.shown = 'turn'; buzz([60, 40, 60]);
   }
-  const f = $('#kbarf'); if (f && k.run) f.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (k.ends - Date.now()) / k.total)) + ')';
+  const tl = k.run ? Math.max(0, Math.min(k.total, k.ends - Date.now())) : k.rem;
+  const tn = $('#ktn'); if (tn) tn.textContent = fmt(tl);
+  const ta = $('#ktarc'); if (ta) ta.style.strokeDashoffset = String(100 - tl / k.total * 100);
 }
 function vKbb() {
   const k = S.kbb || {};
@@ -293,16 +297,16 @@ function vKbb() {
     return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">' + (w ? 'Buldun!' : esc(pn(k.last.id)) + ' buldu') + '</div>' +
       '<div class="kmini">' + KBB.card3d(d, { drag: true, intro: true, rest: true }) + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' + '<p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p></div>';
   }
-  if (!k.cur) return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">Kartlar telefonlarda</div><p class="sub">Sırası gelen telefonunu alnına koyar, kart ekranında açılır. Kendi kartına bakmak yok.</p></div>' + standings();
+  if (!k.cur) return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">Kart TV’de açılır</div><p class="sub">Sırası gelen TV’ye sırtını döner. Diğerleri ekrana bakıp sorularını cevaplar.</p></div>' + standings();
   if (k.cur === me.id) {
     if (k.step === 'out') return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">Süre doldu</div><p class="sub">Kartın sende kalıyor. Sıran tekrar gelince kaldığın yerden devam edersin.</p></div>';
     const again = k.step === 'play';
     return '<div class="center kbb-ph"><div class="eyebrow">' + k.att + '. sıran · bulursan ' + [30, 20, 10][Math.min(k.att, 3) - 1] + ' puan</div><div class="status">Sıra sende</div>' +
-      '<p class="sub">Butona bas ve telefonu hemen alnına koy, ekran dışarı baksın. Üç saniye sonra kartın açılır. Sonra evet/hayır soruları sor.</p>' +
-      '<button class="cta" id="kready">' + (again ? 'Kartı yeniden aç' : 'Hazırım') + '</button></div>';
+      '<p class="sub">TV’ye sırtını dön, sonra Hazırım’a bas. Üç saniye sonra kartın TV’de açılır, sen göremezsin. Sorularını sor, kim olduğunu bul.</p>' +
+      (again ? '' : '<button class="cta" id="kready">Hazırım</button>') + '</div>';
   }
   const g = '<div class="kwho"><span class="avw">' + avatar(pav(k.cur)) + '</span><span>' + esc(pn(k.cur)) + '</span>' + (k.run || k.out ? '<span class="ring ph-ring sm' + (k.out ? ' out' : '') + '" id="kt">' + ringSVG() + '<b class="num">' + fmt(k.out ? 0 : Math.min(k.total, k.ends - Date.now())) + '</b></span>' : '') + '</div>';
-  if (k.step === 'wait') return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div>' + g + '<p class="sub">' + esc(pn(k.cur)) + ' telefonunu alnına koyuyor. Kartı birazdan burada da göreceksin.</p></div>';
+  if (k.step === 'wait') return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div>' + g + '<p class="sub">' + esc(pn(k.cur)) + ' TV’ye sırtını dönüyor. Kart birazdan TV’de ve burada açılacak.</p></div>';
   return '<div class="kbb-ph kplay">' + g + '<div class="kmini">' + (k.card != null ? KBB.card3d(D[k.card], { drag: true, rest: true }) : '') + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' +
     (k.out ? '<p class="sub center">Süre doldu.</p>' : '') +
     '<div class="kbtns"><button class="cta" data-k="found">Buldu</button><button class="btn" data-k="pass">' + (k.out ? 'Sıradaki' : 'Bilemedi, sıradaki') + '</button></div></div>';

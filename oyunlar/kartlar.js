@@ -190,7 +190,7 @@ const PTS = [[360, 6], [714, 262], [579, 684], [141, 684], [6, 262]], DEPTH = .2
 function card3d(d, opt) {
   opt = opt || {};
   let edges = ''; for (let i = 0; i < 5; i++) edges += '<i class="k3-side"><b' + (i === 2 ? ' style="transform:rotate(180deg)"' : '') + '>' + (i === 1 || i === 4 ? 'Ünlü Cadılar' : i === 2 ? 'Çikolatalı Kurbağa' : '✦') + '</b></i>';
-  return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + (opt.rest ? ' data-rest="1"' : '') + '>' +
+  return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + (opt.rest ? ' data-rest="1"' : '') + (opt.back ? ' data-back="1"' : '') + '>' +
     '<div class="k3-shadow"></div><div class="k3-in">' + edges +
     '<div class="k3-face k3-front">' + card(d) + '<i class="k3-glare"></i></div>' +
     '<div class="k3-face k3-back">' + backFrog(d) + '<i class="k3-glare"></i></div></div></div>';
@@ -230,7 +230,7 @@ function animate(root) {
       });
     };
     size(); addEventListener('resize', size);
-    let rot = el.dataset.intro ? -540 : 0, vel = 0, target = 0, drag = null, tx = 0, ty = 0, t0 = performance.now();
+    const b0 = el.dataset.back ? 180 : 0; let rot = el.dataset.intro ? -540 : b0, vel = 0, target = b0, drag = null, tx = 0, ty = 0, t0 = performance.now();
     if (el.dataset.drag) {
       el.addEventListener('pointerdown', (e) => { motion(); drag = { x: e.clientX, r: rot, t: e.timeStamp, lx: e.clientX }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
       el.addEventListener('pointermove', (e) => { if (!drag) return; const dt = Math.max(1, e.timeStamp - drag.t); vel = (e.clientX - drag.lx) * .55 / dt * 16; drag.lx = e.clientX; drag.t = e.timeStamp; rot = drag.r + (e.clientX - drag.x) * .55; });
@@ -256,5 +256,7 @@ function animate(root) {
     requestAnimationFrame(loop);
   });
 }
-window.KBB = { DECK, card, back, fit, slug, card3d, animate, motion };
+// büyük harf ad: kelime kelime lang (yabancı adlarda noktalı İ olmasın)
+function upper(n) { return String(n).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).split(' ').map((w) => '<span lang="' + (/[çğıöşüÇĞİÖŞÜ]/.test(w) ? 'tr' : 'en') + '">' + w + '</span>').join(' '); }
+window.KBB = { upper, DECK, card, back, fit, slug, card3d, animate, motion };
 })();

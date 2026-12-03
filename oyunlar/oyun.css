@@ -549,3 +549,19 @@ body.kfull-on{overflow:hidden}
 @keyframes kcglow{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
 @keyframes kcnum{0%{opacity:0;transform:scale(1.9);filter:blur(10px) drop-shadow(0 0 18px rgba(226,181,78,.45))}35%{opacity:1;filter:blur(0) drop-shadow(0 0 28px rgba(226,181,78,.8))}80%{opacity:1;transform:scale(1)}100%{opacity:.15;transform:scale(.86)}}
 @media (prefers-reduced-motion:reduce){#kfull .kc-spin,#kfull .kc-spin2,#kfull .kc-dial::before,#kfull .kc-n.go{animation:none}}
+/* KBB: kart TV'de (oynayan sırtını döner) */
+.kbb-play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:3vw;min-height:0}
+.kbb-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.kbb-card.big{width:min(30vw,56vh)}
+.kbb-card.big .k3{width:100%}
+.kbb-card.closed{opacity:.92;filter:saturate(.85)}
+.kbb-name{margin-top:6vh;font:700 clamp(2.4em,4.4vw,5.2em)/1 "Bodoni Moda",serif;text-transform:uppercase;letter-spacing:.02em;text-align:center;background:linear-gradient(180deg,#fff7dc 10%,#f0cf7a 55%,#a77a22 95%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6));animation:kcardin .8s .5s cubic-bezier(.2,.8,.2,1) both}
+.kbb-side{display:flex;flex-direction:column;align-items:center;text-align:center}
+.kbb-side .kbb-who{font-size:2.6em}
+.kbb-side .ring.big{margin-top:.6em}
+.kbb-cd{display:flex;flex-direction:column;align-items:center;gap:3vh}
+.kbb-cd b{font:600 min(22vw,40vh)/1 "Bodoni Moda",serif;background:linear-gradient(180deg,#fff7dc 10%,#f0cf7a 50%,#a77a22 95%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(226,181,78,.45))}
+.kbb-cd b.go{animation:kcnum 1s cubic-bezier(.2,.9,.25,1) both}
+.kbb-cd span{font:500 1.6em/1.2 "Bodoni Moda",serif;color:#f3e6c4}
+@media (prefers-reduced-motion:reduce){.kbb-cd b.go,.kbb-name{animation:none}}
+#kfull .kc-n.kc-time{font-size:min(24vw,15vh);letter-spacing:.01em}
