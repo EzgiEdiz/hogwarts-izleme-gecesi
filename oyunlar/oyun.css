@@ -588,4 +588,12 @@ body.kfull-on{overflow:hidden}
              linear-gradient(108deg,transparent 57%,rgba(255,238,200,.28) 61%,transparent 64.5%);
   background-size:320% 100%;background-position:var(--sp,50%) 0;opacity:.55;will-change:background-position}
 @media (prefers-reduced-motion:reduce){.k3-sheen{display:none}}
-.tiles .tile:last-child:nth-child(5){grid-column:span 2}
+.hub .tiles{grid-template-columns:repeat(2,1fr)}
+/* Ev Kupası: oyunlardan ayrı, bina puanlarının yanında kupa düğmesi */
+.hstrip:not(.pre){grid-template-columns:repeat(4,1fr) auto}
+.hcup{display:flex;align-items:center;gap:.9em;padding:.8em 1.4em .8em 1em;border-radius:14px;border:1px solid rgba(226,181,78,.55);background:linear-gradient(135deg,rgba(226,181,78,.22),rgba(10,14,30,.55));color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 0 0 0 rgba(226,181,78,0);transition:box-shadow .3s,transform .3s}
+.hcup:hover,.hcup:focus-visible{box-shadow:0 0 28px rgba(226,181,78,.35);transform:translateY(-2px)}
+.hcup .hc-i{width:2.6em;height:2.6em;filter:drop-shadow(0 0 10px rgba(226,181,78,.5))}
+.hcup .hc-t b{display:block;font-family:var(--serif);font-weight:500;font-size:1.35em;line-height:1.1;color:#f3e2b0}
+.hcup .hc-t span{display:block;margin-top:.3em;font:600 .72em/1 Archivo,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+@media (max-width:900px){.hstrip:not(.pre){grid-template-columns:repeat(2,1fr)}.hcup{grid-column:span 2}}
