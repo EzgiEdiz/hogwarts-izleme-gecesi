@@ -340,7 +340,7 @@ function deSetup(nDE) { const gen = (G.de.gen || 0) + 1; G.de = deFresh(nDE || G
 function deDeal() {
   const ids = plist().map((p) => p.id);
   if (ids.length < 4) return flash('En az 4 kişi gerekiyor');
-  const d = G.de; const nDE = Math.min(d.nDE, ids.length >= 6 ? 2 : 1);
+  const d = G.de; const nDE = ids.length >= 6 ? 2 : 1;
   d.roles = dealRoles(ids, nDE); d.alive = {}; ids.forEach((id) => { d.alive[id] = true; });
   d.ready = {}; d.ph = 'deal'; d.night = 0; d.round = (d.round || 0) + 1; d.leg = {}; d.heal = null; d.healSelf = -9; d.winner = null; d.awarded = false; d.last = null; d.verdict = null;
   push(true); privAll(); render();
@@ -664,8 +664,7 @@ function vDe() {
   if (d.ph === 'idle') {
     return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">IV · Gizli roller</span><h1>Aramızda <em>hain</em> var</h1>' +
       '<p class="lede">Herkese telefonda gizli bir rol gelir. Geceleri Ölüm Yiyenler birini taşlaştırır, gündüz konuşup en şüpheli kişiyi oyla Azkaban’a gönderirsiniz. Hepsi yakalanırsa Hogwarts kazanır.</p>' +
-      '<div class="setting">Kaç Ölüm Yiyen olsun? <button class="seg' + (d.nDE === 1 ? ' on' : '') + '" data-nde="1">1</button><button class="seg' + (d.nDE === 2 ? ' on' : '') + '" data-nde="2">2</button>' +
-      '<span class="muted">' + (ps.length < 6 && d.nDE === 2 ? '6 kişiden azsanız tek Ölüm Yiyen olur' : '') + '</span></div></div>' +
+      '</div>' +
       '<div class="intro-r"><table class="roles">' + ['oy', 'leg', 'sif', 'ogr'].map((r) => '<tr><th class="serif">' + ROLES[r].n + '</th><td>' + ROLES[r].d + '</td></tr>').join('') + '</table>' +
       '<p class="muted">Kazanan taraftaki herkes ' + PTS.deWin + ' puan alır (Ölüm Yiyenler ' + PTS.deWinOY + '). Sona kadar taşlaşmayan +' + PTS.deAlive + '.</p></div></div>' + rosterBar();
   }
