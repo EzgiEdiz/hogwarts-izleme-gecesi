@@ -40,7 +40,7 @@ const DECK = [
   { z: 3, n: 'Seçmen Şapka', c: 'Nesne' },
 ];
 // Fotoğraflar: img/kart/<slug>.jpg. Fotoğrafı olmayan kartta kemerde baş harfler görünür.
-const PHOTO = new Set(['harry-potter', 'hermione-granger', 'ron-weasley', 'albus-dumbledore']);
+const PHOTO = new Set(['harry-potter', 'hermione-granger', 'ron-weasley', 'albus-dumbledore', 'lord-voldemort', 'severus-snape', 'rubeus-hagrid', 'draco-malfoy', 'minerva-mcgonagall']);
 const slug = (n) => n.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const photo = (d) => PHOTO.has(slug(d.n)) ? 'img/kart/' + slug(d.n) + '.jpg' : null;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
