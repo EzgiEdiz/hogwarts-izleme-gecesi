@@ -128,8 +128,8 @@ function speak(text) {
 }
 
 /* Kayıtlı anlatıcı: oyunlar/ses/<klip>.mp3 varsa onu yankıyla çalar, yoksa cihaz sesine düşer */
-const CLIP = {}; let clipSrc = null, clipsOK = false, verb = null;
-fetch('ses/de-01.mp3', { method: 'HEAD', cache: 'no-store' }).then((r) => { clipsOK = r.ok; if (G.view === 'de') renderControls(); }).catch(() => {});
+const CLIP = {}; let clipSrc = null, clipsOK = true, verb = null;
+fetch('ses/de-01.mp3', { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.status === 404) { clipsOK = false; if (G.view === 'de') renderControls(); } }).catch(() => {});
 function hall() {
   if (verb || !AC) return verb;
   const len = Math.floor(AC.sampleRate * 3.2), ir = AC.createBuffer(2, len, AC.sampleRate);
@@ -145,16 +145,28 @@ function loadClip(k) {
 function narrate(k, text) {
   if (!G.voice) return Promise.resolve(null);
   audio();
-  if (!clipsOK || !AC) { if (text) speak(text); return Promise.resolve(null); }
+  if (!clipsOK) { if (text) speak(text); return Promise.resolve(null); }
+  if (!AC) return playEl(k);
   return loadClip(k).then((buf) => {
-    try { if (clipSrc) clipSrc.stop(); } catch (e) {}
-    try { speechSynthesis.cancel(); } catch (e) {}
+    stopClip();
     const src = AC.createBufferSource(); src.buffer = buf;
     const dry = AC.createGain(); dry.gain.value = 1;
     src.connect(dry).connect(AC.destination); const h = hall(); if (h) src.connect(h);
     src.start(AC.currentTime + .15); clipSrc = src;
     return Date.now() + 150;
-  }).catch(() => { delete CLIP[k]; if (text) speak(text); return null; });
+  }).catch(() => { delete CLIP[k]; return playEl(k); });
+}
+function stopClip() {
+  try { if (clipSrc) clipSrc.stop(); } catch (e) {}
+  try { speechSynthesis.cancel(); } catch (e) {}
+}
+/* Safari bazen mp3'ü çözemez: aynı kaydı <audio> ile, yine yankıdan geçirerek çal (tarayıcı sesine düşme) */
+function playEl(k) {
+  stopClip();
+  const a = new Audio('ses/' + k + '.mp3'); a.preload = 'auto'; a.playsInline = true;
+  if (AC) { try { const n = AC.createMediaElementSource(a); n.connect(AC.destination); const h = hall(); if (h) n.connect(h); } catch (e) {} }
+  clipSrc = { stop() { try { a.pause(); } catch (e) {} } };
+  return a.play().then(() => Date.now()).catch(() => null);
 }
 /* Şapka şarkısı: satırlar kayıttaki sözlerle aynı anda belirir */
 const SONG_T = [0.24, 3.52, 8.16, 11.12, 14.79, 17.68, 20.95, 23.76, 27.04, 30.16, 33.12, 36.24, 39.68, 43.04, 46.56, 49.84];
@@ -292,7 +304,7 @@ function sortNext() {
   if (s.idx >= s.order.length) { s.ph = 'done'; G.done.sort = true; push(true); render(); SFX.cup(); narrate('sp-son', 'Seçmen Şapka kararını verdi. Hogwarts’a hoş geldiniz.'); return; }
   s.step = 'think'; push(true); render();
   const cid = s.order[s.idx];
-  try { if (clipSrc) clipSrc.stop(); } catch (e) {}
+  stopClip();
   if (!clipsOK) speak(pname(cid) + '… ' + ((s.lines || {})[cid] || 'Hmm. Zor. Çok zor.'));
   thinkT = setTimeout(sortShow, (s.close || {})[cid] ? T.thinkLong : T.think);
 }
@@ -1019,7 +1031,7 @@ function act(a) {
     sortstart: sortStart, sortcer: sortCeremony, sortnext: sortNext,
     kbbstart: () => kbbStart(0), kbbpause: kbbPause, kbbfound: kbbFound, kbbpass: kbbPass, kbbnext: kbbNext,
     potreset() { G.potion.rank = []; push(); render(); }, potaward: potionAward,
-    voice() { G.voice = !G.voice; save(); render(); if (G.voice) speak('Anlatıcı burada.'); },
+    voice() { G.voice = !G.voice; save(); render(); if (G.voice) { if (clipsOK) { audio(); SFX.bump(); } else speak('Anlatıcı burada.'); } },
     dedeal: deDeal, denight: deNight, demorning: deMorning, deday: deDay, devote: deVote, deverdict: deVerdict, deend: deEnd,
     desetup() { deSetup(); }, deabort() { deSetup(); },
     cupgo() { go('cup'); }, cupreveal: cupReveal, cupstep: cupStep, cuplive() { G.cup.ph = 'live'; G.cup.step = 0; push(true); render(); },
