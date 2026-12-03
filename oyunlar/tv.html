@@ -336,6 +336,7 @@ function potionAward() {
 
 /* ================= ÖLÜM YİYEN KİM? ================= */
 let deTick = null;
+const NIGHT_LINES = ['Şatoda mumlar birer birer sönüyor. Gece çöktü ve Hogwarts uyuyor.', 'Ay yine Yasak Orman’ın üzerinde. Koridorlarda ayak sesleri var.', 'Gece yarısı. Ortak salonlarda ateşler sönmek üzere. Kimse güvende değil.', 'Rüzgâr Astronomi Kulesi’nde uğulduyor. Karanlık bir kez daha iş başında.', 'Son mumlar da söndü. Bu gece kim sabahı görecek?'];
 function deSetup(nDE) { const gen = (G.de.gen || 0) + 1; G.de = deFresh(nDE || G.de.nDE || 2, gen); push(true); render(); }
 function deDeal() {
   const ids = plist().map((p) => p.id);
@@ -344,14 +345,14 @@ function deDeal() {
   d.roles = dealRoles(ids, nDE); d.alive = {}; ids.forEach((id) => { d.alive[id] = true; });
   d.ready = {}; d.ph = 'deal'; d.night = 0; d.round = (d.round || 0) + 1; d.leg = {}; d.heal = null; d.healSelf = -9; d.winner = null; d.awarded = false; d.last = null; d.verdict = null;
   push(true); privAll(); render();
-  speak('Roller dağıtıldı. Telefonunuza bakın, rolünüzü kimseye göstermeyin.');
+  speak('Karanlık Lord’un gölgesi yeniden Hogwarts’ın üzerinde. Bu akşam aranızdan bazıları ona hizmet ediyor. Telefonunuza bakın ve rolünüzü kimseye göstermeyin.');
 }
 const aliveIds = () => Object.keys(G.de.roles).filter((id) => G.de.alive[id]);
 const aliveOY = () => aliveIds().filter((id) => G.de.roles[id] === 'oy');
 function deNight() {
   const d = G.de; d.ph = 'night'; d.night++; d.picks = {}; d.acts = {}; d.ends = Date.now() + T.night; d.verdict = null;
   push(true); privAll(); render(); deTimer();
-  SFX.low(); speak('Gece çöktü. Hogwarts uyuyor. Herkes telefonuna baksın.');
+  SFX.low(); speak(NIGHT_LINES[(d.night - 1) % NIGHT_LINES.length] + ' Herkes telefonuna baksın.');
 }
 function onAct(id, m) {
   const d = G.de; if (G.view !== 'de' || d.ph !== 'night' || !d.alive[id]) return;
@@ -391,8 +392,8 @@ function deMorning() {
   d.last = { night: d.night, victim: saved ? null : victim, saved, role: victim && !saved ? d.roles[victim] : null };
   d.heal = null; d.ph = 'morning';
   push(true); privAll(); render();
-  if (d.last.victim) { SFX.low(); speak('Sabah oldu. ' + pname(victim) + ' taşlaşmış olarak bulundu.'); }
-  else { SFX.reveal(); speak('Sabah oldu. Bu gece kimse zarar görmedi.'); }
+  if (d.last.victim) { SFX.low(); speak('Güneş Kara Göl’ün üzerinden doğuyor. Ama koridorda biri bulundu… ' + pname(victim) + ', taşlaşmış halde. ' + pname(victim) + ' artık konuşamaz; yalnızca izleyebilir.'); }
+  else { SFX.reveal(); speak(d.last.saved ? 'Sabah oldu. Gece bir lanet atıldı, ama hedefine ulaşmadı. Şifacı doğru kişiyi korudu.' : 'Sabah oldu. Gece sessiz geçti, kimse zarar görmedi.'); }
   setTimeout(() => deCheckWin(), 10);
 }
 function deCheckWin() {
@@ -401,8 +402,8 @@ function deCheckWin() {
   if (w) { d.winner = w; push(true); render(); }
   return w;
 }
-function deDay() { const d = G.de; d.ph = 'day'; d.ends = Date.now() + T.day; push(true); render(); deTimer(); speak('Tartışma başladı. Aranızdaki Ölüm Yiyenleri bulun.'); }
-function deVote() { const d = G.de; d.ph = 'vote'; d.votes = {}; d.ends = Date.now() + T.vote; push(true); privAll(); render(); deTimer(); speak('Oylama başladı. Telefonunuzdan oyunuzu verin.'); }
+function deDay() { const d = G.de; d.ph = 'day'; d.ends = Date.now() + T.day; push(true); render(); deTimer(); speak('Büyük Salon’da kahvaltı hazır ama kimsenin iştahı yok. Ölüm Yiyenler de bu masada oturuyor. Konuşun, sorgulayın, şüphelerinizi söyleyin.'); }
+function deVote() { const d = G.de; d.ph = 'vote'; d.votes = {}; d.ends = Date.now() + T.vote; push(true); privAll(); render(); deTimer(); speak('Karar zamanı. Azkaban’a kimin gideceğini telefonunuzdan seçin.'); }
 function onVote(id, m) {
   const d = G.de; if (G.view !== 'de' || d.ph !== 'vote' || !d.alive[id]) return;
   const x = String(m.x || ''); if (x !== 'x' && (!d.alive[x] || x === id)) return;
@@ -418,8 +419,8 @@ function deVerdict() {
   if (ex) d.alive[ex] = false;
   d.verdict = { counts, ex, role: ex ? d.roles[ex] : null, tie: max > 0 && top.length > 1, none: max === 0 };
   d.ph = 'verdict'; push(true); privAll(); render();
-  if (ex) { SFX.low(); speak(pname(ex) + ' Azkaban’a gönderildi.'); }
-  else speak(d.verdict.tie ? 'Oylar eşit. Bugün kimse Azkaban’a gitmedi.' : 'Kimse oy almadı.');
+  if (ex) { SFX.low(); speak(pname(ex) + ' Azkaban’a götürülüyor. Ruh Emiciler kapıda bekliyor… ' + (d.verdict.role === 'oy' ? 'Doğru karar. ' + pname(ex) + ' bir Ölüm Yiyendi.' : 'Ama ' + pname(ex) + ' masumdu. Rolü: ' + ROLES[d.verdict.role].n + '.')); }
+  else speak(d.verdict.tie ? 'Oylar eşit çıktı. Bugün kimse Azkaban’a gitmiyor. Ama gece yine gelecek.' : 'Kimse oy vermedi. Ölüm Yiyenler bu sessizlikten çok memnun.');
   deCheckWin();
 }
 function deEnd() {
@@ -435,7 +436,7 @@ function deEnd() {
     d.awarded = true; G.done.de = true;
   }
   push(true); privAll(); render(); SFX.cup();
-  speak(d.winner === 'oy' ? 'Karanlık kazandı. Ölüm Yiyenler Hogwarts’ı ele geçirdi.' : 'Hogwarts kazandı. Bütün Ölüm Yiyenler Azkaban’da.');
+  speak(d.winner === 'oy' ? 'Hogwarts düştü. Karanlık İşaret şatonun üzerinde parlıyor. Ölüm Yiyenler kazandı.' : 'Son Ölüm Yiyen de Azkaban’da. Hogwarts yeniden güvende. Kazanan Hogwarts!');
 }
 function deTimer() {
   clearInterval(deTick);
