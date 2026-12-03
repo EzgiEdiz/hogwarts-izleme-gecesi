@@ -40,7 +40,7 @@ const DECK = [
   { z: 3, n: 'Seçmen Şapka', c: 'Nesne' },
 ];
 // Fotoğraflar: img/kart/<slug>.jpg. Fotoğrafı olmayan kartta kemerde baş harfler görünür.
-const PHOTO = new Set(['harry-potter']);
+const PHOTO = new Set(['harry-potter', 'hermione-granger', 'ron-weasley']);
 const slug = (n) => n.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const photo = (d) => PHOTO.has(slug(d.n)) ? 'img/kart/' + slug(d.n) + '.jpg' : null;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -112,7 +112,7 @@ function arch(d, img) {
 function plate(d) {
   const id = uid;
   return '<g><path d="M150 596H570l-16 34 16 34H150l16-34z" fill="url(#pl' + id + ')" stroke="#6b4a14" stroke-width="2"/><path d="M172 606H548l-11 24 11 24H172l11-24z" fill="none" stroke="#6b4a14" stroke-width="1" opacity=".55"/>' +
-    '<text class="pn" x="360" y="645" text-anchor="middle" font-family="Bodoni Moda" font-weight="700" font-size="44" fill="#2a1a0c">' + d.n + '</text></g>';
+    '<text class="pn" x="360" y="645" text-anchor="middle" font-family="Bodoni Moda" font-weight="700" font-size="' + Math.min(44, Math.floor(620 / d.n.length)) + '" fill="#2a1a0c">' + d.n + '</text></g>';
 }
 function defs() {
   const id = uid;
@@ -181,8 +181,10 @@ function backFrog(d) {
     (no ? '<text x="360" y="630" text-anchor="middle" font-family="Archivo" font-weight="600" font-size="19" letter-spacing="5" fill="#e2b54e">KART ' + String(no).padStart(2, '0') + ' / ' + DECK.length + '</text>' : '') + '</svg>';
 }
 // isim plakasına sığdır (SVG belgeye eklendikten sonra çağrılır)
-function fit(root) {
-  (root || document).querySelectorAll('.pn').forEach((t) => { let s = 44; t.setAttribute('font-size', s); while (t.getComputedTextLength() > 370 && s > 14) { s -= 1; t.setAttribute('font-size', s); } });
+function fit(root, again) {
+  // yazı tipi geç yüklenirse ölçü yanlış olur: yüklenince bir kez daha sığdır
+  if (!again && document.fonts) { document.fonts.load('700 44px "Bodoni Moda"').then(() => fit(root, true)).catch(() => {}); }
+  (root || document).querySelectorAll('.pn').forEach((t) => { const w0 = t.getComputedTextLength(); if (!w0) return; let s = 44; t.setAttribute('font-size', s); while (t.getComputedTextLength() > 350 && s > 14) { s -= 1; t.setAttribute('font-size', s); } });
 }
 /* ---------- 3D kart: kalınlık, ön/arka yüz, parlama; eğme (jiroskop) ve parmakla çevirme ---------- */
 // Kutu: beşgen çikolata kutusu gibi derin; yan yüzler gerçek 3D panel (geometri boyutta hesaplanır)
