@@ -482,3 +482,36 @@ body.hub .eyebrow{font-size:.9em;color:#bdb6a6}
 .ph .wt-any{margin-top:12px;width:100%;min-height:56px;border-radius:16px;border:1px dashed rgba(201,164,92,.5);background:transparent;color:var(--ink);font:italic 18px/1 var(--serif)}
 .ph .wt-any:active{background:rgba(201,164,92,.1)}
 @media (prefers-reduced-motion:reduce){.ph .sq2,.ph .opt,.ph .wt{animation:none;opacity:1}}
+
+/* ============================ KİM BU BÜYÜCÜ? · telefonda kart ============================ */
+.kbb-tier{display:flex;align-items:center;gap:.45em;margin-top:.6em;font:500 .85em/1 Archivo,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.kbb-tier i{width:.7em;height:.7em;transform:rotate(45deg);border:1px solid var(--gold)}
+.kbb-tier i.on{background:var(--gold)}
+.kbb-rev .kbb-card{width:min(34vh,30vw);margin:.6em 0 .2em;animation:kcardin .9s cubic-bezier(.2,.8,.2,1) both}
+.kbb-rev .kbb-card svg,.kmini svg,.kcard svg{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 30px rgba(0,0,0,.55))}
+.kbb-rev .kbb-who{font-size:2.2em}
+.kbb-rev .lede b{color:var(--gold);font-size:1.3em}
+@keyframes kcardin{from{opacity:0;transform:translateY(16px) scale(.94) rotate(-3deg)}to{opacity:1;transform:none}}
+/* telefon */
+.ph .kbb-ph .kmini{width:min(78vw,340px);margin:14px auto 6px}
+.ph .kbb-ph.kplay{display:flex;flex-direction:column;align-items:center;padding-top:4px}
+.ph .kwho{display:flex;align-items:center;justify-content:center;gap:10px;font-size:1.15rem;margin-top:6px}
+.ph .kwho .avw{width:40px}
+.ph .ph-ring.sm{width:54px;height:54px;margin:0 0 0 6px;display:inline-grid;place-items:center;position:relative}
+.ph .ph-ring.sm b{font-size:.8rem}
+.ph .kbtns{display:grid;gap:10px;width:100%;max-width:380px;margin-top:12px}
+.ph .kbtns .btn{width:100%;min-height:48px}
+body.kfull-on{overflow:hidden}
+#kfull{position:fixed;inset:0;z-index:60;background:radial-gradient(90% 70% at 50% 45%,#141c44,#03050d 75%);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#kfull .kcard{width:min(96vw,92vh);animation:kcardin .6s cubic-bezier(.2,.8,.2,1) both}
+#kfull .kcount{display:flex;flex-direction:column;align-items:center;gap:18px;color:var(--gold);text-align:center;padding:0 28px}
+#kfull .kcount b{font:500 34vw/1 "Bodoni Moda",serif;animation:kpulse 1s ease-out both}
+#kfull .kcount span{font:500 1rem/1.4 Archivo,sans-serif;letter-spacing:.06em;color:#d8cfb9}
+@keyframes kpulse{from{opacity:0;transform:scale(1.4)}30%{opacity:1}to{transform:scale(1)}}
+#kfull .kbar{position:absolute;left:12%;right:12%;bottom:max(18px,env(safe-area-inset-bottom));height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+#kfull .kbar i{display:block;height:100%;background:linear-gradient(90deg,#e2b54e,#f6e2a8);transform-origin:left;transition:transform .25s linear}
+@media (prefers-reduced-motion:reduce){.kbb-rev .kbb-card,#kfull .kcard,#kfull .kcount b{animation:none}}
+#kfull{grid-template-rows:auto auto;align-content:center;gap:2vh}
+#kfull .kcard{width:min(84vw,56vh);margin:0 auto}
+#kfull .kname{width:94vw;text-align:center;font-family:"Bodoni Moda",serif;font-weight:700;line-height:1;text-transform:uppercase;letter-spacing:.02em;
+  background:linear-gradient(180deg,#fff4d2 15%,#e2b54e 85%);-webkit-background-clip:text;background-clip:text;color:transparent;text-wrap:balance;overflow-wrap:normal}

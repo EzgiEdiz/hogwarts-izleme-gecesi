@@ -23,6 +23,7 @@
 <script src="../quiz/vendor/qrcode.js"></script>
 <script src="../quiz/common.js"></script>
 <script src="ortak.js"></script>
+<script src="kartlar.js"></script>
 <script>
 (function () {
 'use strict';
@@ -38,13 +39,14 @@ function fresh(room) {
     room, view: 'hub', voice: true,
     players: {}, ledger: [], done: {},
     sort: { ph: 'idle', ans: {}, order: [], idx: -1, step: 'think', alloc: {} },
-    kbb: { cur: null, run: false, ends: 0, rem: T.kbb, att: {}, found: {}, out: false },
+    kbb: kbbFresh(),
     potion: { rank: [] },
     de: deFresh(2, 0),
     cup: { ph: 'live', step: 0 },
     quizRoom: null, quizImported: 0
   };
 }
+function kbbFresh() { return { cur: null, run: false, ends: 0, rem: T.kbb, att: {}, found: {}, out: false, step: 'wait', card: {}, used: [], last: null }; }
 function deFresh(nDE, gen) {
   return { gen: gen || 0, ph: 'idle', nDE, roles: {}, alive: {}, ready: {}, night: 0, picks: {}, acts: {}, heal: null, healSelf: -9, leg: {}, ends: 0, votes: {}, last: null, verdict: null, winner: null, awarded: false, round: 0 };
 }
@@ -60,6 +62,7 @@ if (params.get('sifirla')) {
 }
 if (!G || !G.room || (urlRoom && urlRoom !== G.room)) G = fresh(urlRoom || roomCode());
 if (G.view === 'quiz') G.view = 'hub';
+if (!G.kbb || !G.kbb.card) G.kbb = kbbFresh(); /* eski basılı kart sürümünden geçiş */
 function save() { store.set(KEY, G); }
 save();
 
@@ -159,7 +162,7 @@ function pub() {
       cur: sr.ph === 'ceremony' ? sr.order[sr.idx] || null : null, step: sr.step,
       lines: Object.fromEntries((sr.order || []).slice(0, sr.ph === 'done' ? sr.order.length : sr.ph === 'ceremony' ? sr.idx + (sr.step === 'show' ? 1 : 0) : 0).map((id) => [id, (sr.lines || {})[id] || ''])) };
   }
-  if (G.view === 'kbb') { const k = G.kbb; S.kbb = { cur: k.cur, run: k.run, ends: k.ends, rem: k.rem, out: k.out }; }
+  if (G.view === 'kbb') { const k = G.kbb; S.kbb = { cur: k.cur, run: k.run, ends: k.ends, rem: k.rem, out: k.out, step: k.step, total: T.kbb, card: k.cur != null && k.card[k.cur] != null ? k.card[k.cur] : null, att: (k.att[k.cur] || 0) + 1, last: k.last, found: k.found }; }
   if (G.view === 'de') {
     const d = G.de;
     S.de = { gen: d.gen, ph: d.ph, night: d.night, alive: d.alive, ready: Object.keys(d.ready), ends: d.ends,
@@ -206,6 +209,7 @@ function onMessage(topic, m) {
   if (m.t === 'ready') { if (G.view === 'de' && G.de.ph === 'deal' && G.de.roles[id]) { G.de.ready[id] = 1; push(); render(); } return; }
   if (m.t === 'act') return onAct(id, m);
   if (m.t === 'vote') return onVote(id, m);
+  if (m.t === 'kbb') return onKbb(id, m);
 }
 function onJoin(id, m) {
   const name = String(m.name || '').trim().slice(0, 18);
@@ -265,36 +269,57 @@ function sortShow() {
   speak(HOUSES[s.alloc[id]].n + '!');
 }
 
-/* ================= KİM BU BÜYÜCÜ? ================= */
-let kbbTick = null;
-function kbbPick(id) { const k = G.kbb; k.cur = id; k.run = false; k.rem = T.kbb; k.out = false; push(true); render(); }
-function kbbStart() { const k = G.kbb; if (!k.cur) return; k.run = true; k.out = false; k.ends = Date.now() + k.rem; push(true); render(); runKbb(); }
-function kbbPause() { const k = G.kbb; if (!k.run) return; k.rem = Math.max(0, k.ends - Date.now()); k.run = false; push(true); render(); }
+/* ================= KİM BU BÜYÜCÜ? (kart alındaki telefonda) ================= */
+const DECK = KBB.DECK;
+let kbbTick = null, kbbFoundT = null;
+function kbbDraw(id) {
+  const k = G.kbb; if (k.card[id] != null) return;
+  let pool = DECK.map((_, i) => i).filter((i) => !k.used.includes(i) && !Object.values(k.card).includes(i));
+  if (!pool.length) { k.used = []; pool = DECK.map((_, i) => i).filter((i) => !Object.values(k.card).includes(i)); }
+  const i = pool[Math.floor(Math.random() * pool.length)]; k.card[id] = i; k.used.push(i);
+}
+function kbbPick(id) { const k = G.kbb; clearTimeout(kbbFoundT); k.cur = id; k.run = false; k.rem = T.kbb; k.out = false; k.step = 'wait'; kbbDraw(id); push(true); render(); }
+/* Telefon "Hazırım" der: 3 sn geri sayım telefonda, süre onun bitiminde başlar */
+function kbbStart(lead) {
+  const k = G.kbb; if (!k.cur || k.step === 'found') return;
+  k.run = true; k.out = false; k.step = 'play'; k.ends = Date.now() + (lead || 0) + k.rem; push(true); render(); runKbb();
+}
+function kbbPause() { const k = G.kbb; if (!k.run) return; k.rem = Math.max(0, Math.min(T.kbb, k.ends - Date.now())); k.run = false; k.step = 'wait'; push(true); render(); }
 function runKbb() {
   clearInterval(kbbTick);
   kbbTick = setInterval(() => {
     const k = G.kbb; if (!k.run) { clearInterval(kbbTick); return; }
-    const left = k.ends - Date.now();
+    const left = Math.min(T.kbb, k.ends - Date.now());
     const el = $('#kbbt'); if (el) updTimer(el, left, T.kbb);
     if (left <= 10000 && left > 0 && Math.floor(left / 1000) !== Math.floor((left + 250) / 1000)) SFX.tick();
-    if (left <= 0) { k.run = false; k.rem = 0; k.out = true; clearInterval(kbbTick); SFX.low(); push(true); render(); }
+    if (left <= 0) { k.run = false; k.rem = 0; k.out = true; k.step = 'out'; clearInterval(kbbTick); SFX.low(); push(true); render(); }
   }, 250);
 }
-function kbbFound(hard) {
-  const k = G.kbb, id = k.cur; if (!id) return;
+function kbbFound() {
+  const k = G.kbb, id = k.cur; if (!id || k.card[id] == null || k.step === 'found') return;
+  const d = DECK[k.card[id]], hard = d.z === 3;
   const att = (k.att[id] || 0) + 1;
   const raw = PTS.kbb[Math.min(att, 3) - 1] + (hard ? PTS.kbbHard : 0);
-  const pts = awardPlayer(id, raw, 'kbb', 'Kim Bu Büyücü? · ' + pname(id) + ' buldu (' + att + '. sıra' + (hard ? ', zor kart' : '') + ')');
-  k.att[id] = 0; k.found[id] = (k.found[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false;
+  const pts = awardPlayer(id, raw, 'kbb', 'Kim Bu Büyücü? · ' + pname(id) + ' buldu: ' + d.n + ' (' + att + '. sıra' + (hard ? ', zor kart' : '') + ')');
+  k.att[id] = 0; k.found[id] = (k.found[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false; k.step = 'found';
+  k.last = { id, c: k.card[id], pts, at: Date.now() };
+  delete k.card[id];
   G.done.kbb = true;
-  flash(pts ? '+' + pts + ' · ' + HOUSES[P(id).house].n : pname(id) + ' buldu');
-  SFX.reveal(); push(true); kbbNext();
+  SFX.reveal(); setTimeout(() => SFX.cheer(), 500); push(true); render();
+  clearTimeout(kbbFoundT); kbbFoundT = setTimeout(() => { if (G.view === 'kbb' && G.kbb.step === 'found') kbbNext(); }, 7000 / SPEED);
 }
-function kbbPass() { const k = G.kbb, id = k.cur; if (!id) return; k.att[id] = (k.att[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false; push(true); kbbNext(); }
+function kbbPass() { const k = G.kbb, id = k.cur; if (!id || k.step === 'found') return; k.att[id] = (k.att[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false; push(true); kbbNext(); }
 function kbbNext() {
   const ids = plist().map((p) => p.id); if (!ids.length) return;
   const i = ids.indexOf(G.kbb.cur);
   kbbPick(ids[(i + 1) % ids.length]);
+}
+function onKbb(id, m) {
+  if (G.view !== 'kbb') return;
+  const k = G.kbb;
+  if (m.a === 'ready' && id === k.cur && (k.step === 'wait')) return kbbStart(3200);
+  if (m.a === 'found' && id !== k.cur && (k.step === 'play' || k.step === 'out')) return kbbFound();
+  if (m.a === 'pass' && id !== k.cur && (k.step === 'play' || k.step === 'out')) return kbbPass();
 }
 
 /* ================= İKSİR ================= */
@@ -466,7 +491,7 @@ function topline(title, sub) {
 
 const TILES = [
   { k: 'sort', n: 'Seçmen Şapka', d: 'Herkes binasına ayrılır' },
-  { k: 'kbb', n: 'Kim Bu Büyücü?', d: 'Alındaki isim, evet ya da hayır' },
+  { k: 'kbb', n: 'Kim Bu Büyücü?', d: 'Telefon alında, evet ya da hayır' },
   { k: 'quiz', n: 'Bilgi Yarışması', d: 'Sorular TV’de, cevaplar telefonda' },
   { k: 'potion', n: 'İksir Yarışması', d: 'Kör tadım, binalar yarışır' },
   { k: 'de', n: 'Ölüm Yiyen Kim?', d: 'Aramızdaki hainleri bul' },
@@ -568,22 +593,29 @@ function vKbb() {
   const k = G.kbb, ps = plist();
   const cur = k.cur && P(k.cur);
   const side = '<div class="kbb-list">' + ps.map((p) => '<button class="kl' + (p.id === k.cur ? ' on' : '') + '" data-kbb="' + p.id + '"><span class="avw">' + avatar(p.av) + '</span><span class="nm">' + esc(p.name) + '</span>' +
-    (p.house ? crest(p.house, 'xs') : '') + '<span class="kst">' + (k.found[p.id] ? '<b>' + k.found[p.id] + '</b> buldu' : '') + (k.att[p.id] ? ' · ' + (k.att[p.id] + 1) + '. sıra' : '') + '</span></button>').join('') + '</div>';
+    (p.house ? crest(p.house, 'xs') : '') + '<span class="kst">' + (k.found[p.id] ? '<b>' + k.found[p.id] + '</b> buldu' : '') + (k.att[p.id] ? (k.found[p.id] ? ' · ' : '') + (k.att[p.id] + 1) + '. sıra' : '') + '</span></button>').join('') + '</div>';
   let center;
-  if (!cur) center = '<div class="kbb-c"><span class="eyebrow">Kim Bu Büyücü?</span><h2 class="serif">Kim başlıyor?</h2><p class="lede">Soldan ilk soran kişiyi seç. Herkesin alnında bir karakter kartı olmalı.</p>' +
-    '<ul class="rules"><li>Sırası gelen 2 dakika boyunca evet/hayır soruları sorar.</li><li>Bina arkadaşın ipucu veremez.</li><li>İlk sırada bulursan 30, ikincide 20, sonra 10 puan. Zor kart +10.</li></ul></div>';
+  if (k.step === 'found' && k.last && P(k.last.id)) {
+    const w = P(k.last.id), d = DECK[k.last.c];
+    center = '<div class="kbb-c kbb-rev"><span class="eyebrow">Buldu</span><div class="kbb-card">' + KBB.card(d) + '</div>' +
+      '<div class="kbb-who"><span class="avw">' + avatar(w.av) + '</span><span class="serif">' + esc(w.name) + '</span></div>' +
+      '<p class="lede">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> · ' + HOUSES[w.house].n : 'Bina belli olmadığı için puan yazılmadı') + '</p>' +
+      '<div class="kbb-act"><button class="btn primary" data-a="kbbnext">Sıradaki <kbd>→</kbd></button></div></div>';
+  } else if (!cur) center = '<div class="kbb-c"><span class="eyebrow">Kim Bu Büyücü?</span><h2 class="serif">Kim başlıyor?</h2><p class="lede">Soldan ilk kişiyi seç. Kartlar telefonlarda.</p>' +
+    '<ul class="rules"><li>Sırası gelen telefonunda <b>Hazırım</b>’a basar ve telefonu alnına koyar. Üç saniye sonra kart açılır.</li><li>2 dakika boyunca evet/hayır soruları sorar. Diğerleri kartı kendi telefonlarında da görür.</li><li>Bulunca biri telefonundan <b>Buldu</b>’ya basar. İlk sırada 30, ikincide 20, sonra 10 puan. Zor kart +10.</li></ul></div>';
   else {
     const att = (k.att[cur.id] || 0) + 1;
-    const rem = k.run ? k.ends - Date.now() : k.rem;
+    const rem = k.run ? Math.min(T.kbb, k.ends - Date.now()) : k.rem;
+    const msg = k.step === 'wait' ? '<p class="lede">' + esc(cur.name) + ' telefonunda <b>Hazırım</b>’a basınca süre başlar.</p>'
+      : k.out ? '<p class="lede">Süre doldu. Kart onda kalır, sonraki turda devam eder.</p>' : '';
     center = '<div class="kbb-c"><span class="eyebrow">' + att + '. sırası · bulursa ' + PTS.kbb[Math.min(att, 3) - 1] + ' puan</span>' +
       '<div class="kbb-who"><span class="avw">' + avatar(cur.av) + '</span><span class="serif">' + esc(cur.name) + '</span></div>' +
-      '<div class="ring big' + (k.out ? ' out' : '') + '" id="kbbt">' + ringSVG() + '<b class="num">' + fmt(rem) + '</b></div>' +
-      (k.out ? '<p class="lede">Süre doldu. Kart başında kalır, sonraki turda devam eder.</p>' : '') +
-      '<div class="kbb-act">' + (k.out ? '' : k.run ? '<button class="btn" data-a="kbbpause">Duraklat</button>' : '<button class="btn primary" data-a="kbbstart">' + (k.rem < T.kbb ? 'Devam' : 'Süreyi başlat') + ' <kbd>Boşluk</kbd></button>') +
-      '<button class="btn primary" data-a="kbbfound">Buldu <kbd>B</kbd></button><button class="btn" data-a="kbbhard">Zor kart, buldu <kbd>Z</kbd></button>' +
-      '<button class="btn" data-a="kbbpass">Bulamadı, sıradaki <kbd>→</kbd></button></div></div>';
+      '<div class="ring big' + (k.out ? ' out' : '') + '" id="kbbt">' + ringSVG() + '<b class="num">' + fmt(rem) + '</b></div>' + msg +
+      '<div class="kbb-act">' + (k.out ? '' : k.run ? '<button class="btn" data-a="kbbpause">Duraklat</button>' : '<button class="btn' + (k.step === 'wait' ? '' : ' primary') + '" data-a="kbbstart">' + (k.rem < T.kbb ? 'Devam' : 'Süreyi buradan başlat') + ' <kbd>Boşluk</kbd></button>') +
+      (k.step === 'wait' ? '' : '<button class="btn primary" data-a="kbbfound">Buldu <kbd>B</kbd></button>') +
+      '<button class="btn" data-a="kbbpass">' + (k.step === 'wait' ? 'Atla' : 'Bulamadı') + ', sıradaki <kbd>→</kbd></button></div></div>';
   }
-  return topline('Kim Bu Büyücü?', 'Hazırlık arası') + '<div class="kbb">' + side + center + '</div>';
+  return topline('Kim Bu Büyücü?', 'Kart alındaki telefonda') + '<div class="kbb">' + side + center + '</div>';
 }
 
 /* İksir */
@@ -801,6 +833,7 @@ function render() {
   document.body.dataset.view = G.view;
   const fn = { hub: vHub, sort: vSort, kbb: vKbb, potion: vPotion, de: vDe, cup: vCup, quiz: vQuiz }[G.view] || vHub;
   screen.innerHTML = fn();
+  if (G.view === 'kbb') KBB.fit(screen);
   renderFx();
   renderAmb();
   if (G.view === 'hub') afterHub();
@@ -919,7 +952,7 @@ function act(a) {
     players: playersPanel, closepanel: closePanel,
     resetall() { if (!confirmTwice()) return; if (client) publish(client, tp.state, null, true); store.del(KEY); location.href = location.pathname + '?sifirla=1' + (override ? '&broker=' + encodeURIComponent(override) : ''); },
     sortstart: sortStart, sortcer: sortCeremony, sortnext: sortNext,
-    kbbstart: kbbStart, kbbpause: kbbPause, kbbfound: () => kbbFound(false), kbbhard: () => kbbFound(true), kbbpass: kbbPass, kbbnext: kbbNext,
+    kbbstart: () => kbbStart(0), kbbpause: kbbPause, kbbfound: kbbFound, kbbpass: kbbPass, kbbnext: kbbNext,
     potreset() { G.potion.rank = []; push(); render(); }, potaward: potionAward,
     voice() { G.voice = !G.voice; save(); render(); if (G.voice) speak('Anlatıcı burada.'); },
     dedeal: deDeal, denight: deNight, demorning: deMorning, deday: deDay, devote: deVote, deverdict: deVerdict, deend: deEnd,
@@ -951,10 +984,10 @@ document.addEventListener('keydown', (e) => {
   if (k === ' ') {
     e.preventDefault();
     if (G.view === 'sort' && (G.sort.ph === 'ceremony' || G.sort.ph === 'song')) return sortNext();
-    if (G.view === 'kbb') return G.kbb.run ? kbbPause() : kbbStart();
+    if (G.view === 'kbb') return G.kbb.run ? kbbPause() : kbbStart(0);
     if (G.view === 'cup' && G.cup.ph === 'reveal') return cupStep();
   }
-  if (G.view === 'kbb') { if (k === 'b' || k === 'B') kbbFound(false); if (k === 'z' || k === 'Z') kbbFound(true); if (k === 'ArrowRight') kbbPass(); }
+  if (G.view === 'kbb') { if (k === 'b' || k === 'B') kbbFound(); if (k === 'ArrowRight') (G.kbb.step === 'found' ? kbbNext() : kbbPass()); }
 });
 let idleT;
 function wake() { controls.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => controls.classList.add('idle'), 4000); }
@@ -970,6 +1003,7 @@ function qrSVG(text) {
 
 /* Yeniden yüklenince yarım kalan sayaçlar */
 if (G.view === 'kbb' && G.kbb.run) runKbb();
+if (G.view === 'kbb' && G.kbb.step === 'found') setTimeout(() => { if (G.view === 'kbb' && G.kbb.step === 'found') kbbNext(); }, 3000);
 if (G.view === 'de' && ['night', 'day', 'vote'].includes(G.de.ph)) deTimer();
 if (G.view === 'sort' && G.sort.ph === 'ceremony' && G.sort.step === 'think') thinkT = setTimeout(sortShow, 1500);
 
