@@ -514,7 +514,7 @@ function vHub() {
     return '<div class="hcell' + (mem.length ? '' : ' off') + '" data-h="' + k + '" style="--hc:' + HOUSES[k].c + ';--hm:' + HOUSES[k].m + '">' + crest(k, 'sm') +
       '<div class="hn"><b>' + HOUSES[k].n + '</b><span class="mem">' + (mem.length ? mem.map((p) => '<span class="mav" title="' + esc(p.name) + '">' + avatar(p.av) + '</span>').join('') + (s[k] === 1 ? '<em>×2</em>' : '') : 'Bu yıl boş') + '</span></div>' +
       '<div class="hp num" data-v="' + t[k] + '">' + (mem.length ? (shownPts[k] != null ? shownPts[k] : t[k]) : '') + '</div></div>';
-  }).join('') + '<button class="hcup' + (G.done.cup ? ' done' : '') + '" data-go="cup" aria-label="Ev Kupası">' + CUP_SVG + '<span class="hc-t"><b>Ev Kupası</b><span>' + (G.done.cup ? 'Kupa verildi' : 'Puan tablosu') + '</span></span></button></div>'
+  }).join('') + '<button class="hcup' + (G.done.cup ? ' done' : '') + '" data-go="cup" aria-label="Ev Kupası" title="Ev Kupası">' + CUP_SVG + '</button></div>'
     : '<div class="hstrip pre"><div class="pre-count"><span class="eyebrow">Katılanlar</span><b class="num">' + ps.length + '</b></div><div class="seats">' +
       ps.map((p) => '<div class="seat" data-pid="' + p.id + '"><div class="avw"' + (arrivals[p.id] ? ' style="opacity:0"' : '') + '>' + avatar(p.av) + '</div><div class="nm">' + esc(p.name) + '</div></div>').join('') +
       Array.from({ length: Math.max(0, 6 - ps.length) }, () => '<div class="seat empty"><div class="ph"></div><div class="nm"></div></div>').join('') +
