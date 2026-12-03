@@ -162,7 +162,7 @@ function pub() {
       cur: sr.ph === 'ceremony' ? sr.order[sr.idx] || null : null, step: sr.step,
       lines: Object.fromEntries((sr.order || []).slice(0, sr.ph === 'done' ? sr.order.length : sr.ph === 'ceremony' ? sr.idx + (sr.step === 'show' ? 1 : 0) : 0).map((id) => [id, (sr.lines || {})[id] || ''])) };
   }
-  if (G.view === 'kbb') { const k = G.kbb; S.kbb = { cur: k.cur, run: k.run, ends: k.ends, rem: k.rem, out: k.out, step: k.step, total: T.kbb, card: k.cur != null && k.card[k.cur] != null ? k.card[k.cur] : null, att: (k.att[k.cur] || 0) + 1, last: k.last, found: k.found }; }
+  if (G.view === 'kbb') { const k = G.kbb; S.kbb = { cur: k.cur, run: k.run, ends: k.ends, rem: k.rem, out: k.out, step: k.step, total: T.kbb, card: k.cur != null && k.card[k.cur] != null ? k.card[k.cur] : null, att: (k.att[k.cur] || 0) + 1, last: k.last, found: k.found, next: k.step === 'found' ? kbbNextId() : null }; }
   if (G.view === 'de') {
     const d = G.de;
     S.de = { gen: d.gen, ph: d.ph, night: d.night, alive: d.alive, ready: Object.keys(d.ready), ends: d.ends,
@@ -283,7 +283,7 @@ function kbbPick(id) { const k = G.kbb; clearTimeout(kbbFoundT); k.cur = id; k.r
 function kbbStart(lead) {
   const k = G.kbb; if (!k.cur || k.step === 'found') return;
   k.run = true; k.out = false; k.step = 'play'; k.go = Date.now() + (lead || 0); k.ends = k.go + k.rem; push(true); render(); runKbb();
-  if (lead) setTimeout(() => { if (G.view === 'kbb' && G.kbb.step === 'play') { render(); SFX.chime && SFX.chime(); } }, lead);
+  if (lead) setTimeout(() => { if (G.view === 'kbb' && G.kbb.step === 'play') { render(); SFX.reveal(); } }, lead);
 }
 function kbbPause() { const k = G.kbb; if (!k.run) return; k.rem = Math.max(0, Math.min(T.kbb, k.ends - Date.now())); k.run = false; k.step = 'wait'; push(true); render(); }
 function runKbb() {
@@ -311,11 +311,8 @@ function kbbFound() {
   clearTimeout(kbbFoundT); kbbFoundT = setTimeout(() => { if (G.view === 'kbb' && G.kbb.step === 'found') kbbNext(); }, 7000 / SPEED);
 }
 function kbbPass() { const k = G.kbb, id = k.cur; if (!id || k.step === 'found') return; k.att[id] = (k.att[id] || 0) + 1; k.run = false; k.rem = T.kbb; k.out = false; push(true); kbbNext(); }
-function kbbNext() {
-  const ids = plist().map((p) => p.id); if (!ids.length) return;
-  const i = ids.indexOf(G.kbb.cur);
-  kbbPick(ids[(i + 1) % ids.length]);
-}
+function kbbNextId() { const ids = plist().map((p) => p.id); if (!ids.length) return null; const i = ids.indexOf(G.kbb.cur); return ids[(i + 1) % ids.length]; }
+function kbbNext() { const n = kbbNextId(); if (!n) return; G.kbb.pickAt = Date.now(); kbbPick(n); SFX.bump(); }
 function onKbb(id, m) {
   if (G.view !== 'kbb') return;
   const k = G.kbb;
@@ -602,7 +599,8 @@ function vKbb() {
     center = '<div class="kbb-c kbb-rev"><span class="eyebrow">Buldu</span><div class="kbb-card">' + KBB.card3d(d, { intro: true, sway: true, tilt: false }) + '</div>' +
       '<div class="kbb-who"><span class="avw">' + avatar(w.av) + '</span><span class="serif">' + esc(w.name) + '</span></div>' +
       '<p class="lede">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> · ' + HOUSES[w.house].n : 'Bina belli olmadığı için puan yazılmadı') + '</p>' +
-      '<div class="kbb-act"><button class="btn primary" data-a="kbbnext">Sıradaki <kbd>→</kbd></button></div></div>';
+      (() => { const n = P(kbbNextId()); return n ? '<div class="kbb-next"><span class="eyebrow">Sıra geçiyor</span><div class="kn-who"><span class="avw">' + avatar(n.av) + '</span><span class="serif">' + esc(n.name) + '</span></div><div class="kn-bar"><i style="animation-duration:' + Math.round(7000 / SPEED) + 'ms"></i></div>' +
+        '<button class="btn" data-a="kbbnext">Hemen geç <kbd>→</kbd></button></div>' : ''; })() + '</div>';
   } else if (!cur) center = '<div class="kbb-c"><span class="eyebrow">Kim Bu Büyücü?</span><h2 class="serif">Kim başlıyor?</h2><p class="lede">Soldan ilk kişiyi seç. Kart bu ekranda açılır.</p>' +
     '<ul class="rules"><li>Sırası gelen <b>TV’ye sırtını döner</b> ve telefonunda <b>Hazırım</b>’a basar. Üç saniye sonra kart burada açılır.</li><li>2 dakika boyunca evet/hayır soruları sorar, diğerleri ekrana bakıp cevaplar.</li><li>Bulunca biri telefonundan <b>Buldu</b>’ya basar. İlk sırada 30, ikincide 20, sonra 10 puan. Zor kart +10.</li></ul></div>';
   else {
@@ -617,6 +615,7 @@ function vKbb() {
     let stage;
     if (open) stage = '<div class="kbb-card big">' + KBB.card3d(d, { intro: Date.now() - k.go < 1500, sway: true, tilt: false }) + '</div><div class="kbb-name">' + KBB.upper(d.n) + '</div>';
     else if (pre) stage = '<div class="kbb-cd"><b class="num go" id="kbbcd">' + Math.ceil((k.go - Date.now()) / 1000) + '</b><span>' + esc(cur.name) + ', sırtın TV’de kalsın</span></div>';
+    else if (k.step === 'wait') stage = '<div class="kbb-turn' + (Date.now() - (k.pickAt || 0) < 2500 ? ' new' : '') + '"><span class="eyebrow">Sıra</span><div class="kt-name">' + esc(cur.name) + '</div><span class="kt-sub">TV’ye sırtını dön</span></div><div class="kbb-card big closed sm">' + KBB.card3d(d || DECK[0], { sway: true, tilt: false, back: true }) + '</div>';
     else stage = '<div class="kbb-card big closed">' + KBB.card3d(d || DECK[0], { sway: true, tilt: false, back: true }) + '</div>';
     const msg = k.step === 'wait' ? '<p class="lede"><b>' + esc(cur.name) + '</b>, TV’ye sırtını dön ve telefonunda <b>Hazırım</b>’a bas.</p>'
       : k.out ? '<p class="lede">Süre doldu. Kart onda kalır, sonraki turda devam eder.</p>' : '';

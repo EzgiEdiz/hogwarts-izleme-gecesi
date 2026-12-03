@@ -295,7 +295,8 @@ function vKbb() {
   if (k.step === 'found' && k.last) {
     const w = k.last.id === me.id, d = D[k.last.c];
     return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">' + (w ? 'Buldun!' : esc(pn(k.last.id)) + ' buldu') + '</div>' +
-      '<div class="kmini">' + KBB.card3d(d, { drag: true, intro: true, rest: true }) + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' + '<p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p></div>';
+      '<div class="kmini">' + KBB.card3d(d, { drag: true, intro: true, rest: true }) + '</div>' + '<div class="k3-hint"><svg viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h20M5 2L1 6l4 4M17 2l4 4-4 4"/></svg>Kartı çevir</div>' + '<p class="sub">' + (k.last.pts ? '<b class="num">+' + k.last.pts + '</b> ev puanı' : '') + '</p>' +
+      (k.next ? '<div class="knext' + (k.next === me.id ? ' me' : '') + '"><span class="avw">' + avatar(pav(k.next)) + '</span><span>' + (k.next === me.id ? 'Sıra sana geçiyor' : 'Sıradaki: <b>' + esc(pn(k.next)) + '</b>') + '</span></div>' : '') + '</div>';
   }
   if (!k.cur) return '<div class="center kbb-ph"><div class="eyebrow">Kim Bu Büyücü?</div><div class="status">Kart TV’de açılır</div><p class="sub">Sırası gelen TV’ye sırtını döner. Diğerleri ekrana bakıp sorularını cevaplar.</p></div>' + standings();
   if (k.cur === me.id) {
