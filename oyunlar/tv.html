@@ -127,6 +127,35 @@ function speak(text) {
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = trVoice; u.lang = trVoice.lang; u.rate = 0.92; u.pitch = 0.9; speechSynthesis.speak(u); } catch (e) {}
 }
 
+/* Kayıtlı anlatıcı: oyunlar/ses/<klip>.mp3 varsa onu yankıyla çalar, yoksa cihaz sesine düşer */
+const CLIP = {}; let clipSrc = null, clipsOK = false, verb = null;
+fetch('ses/de-01.mp3', { method: 'HEAD', cache: 'no-store' }).then((r) => { clipsOK = r.ok; if (G.view === 'de') renderControls(); }).catch(() => {});
+function hall() {
+  if (verb || !AC) return verb;
+  const len = Math.floor(AC.sampleRate * 3.2), ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const cv = AC.createConvolver(); cv.buffer = ir;
+  const wet = AC.createGain(); wet.gain.value = .32; cv.connect(wet).connect(AC.destination);
+  return (verb = cv);
+}
+function loadClip(k) {
+  if (!CLIP[k]) CLIP[k] = fetch('ses/' + k + '.mp3').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no)));
+  return CLIP[k];
+}
+function narrate(k, text) {
+  if (!G.voice) return;
+  audio();
+  if (!clipsOK || !AC) return speak(text);
+  loadClip(k).then((buf) => {
+    try { if (clipSrc) clipSrc.stop(); } catch (e) {}
+    try { speechSynthesis.cancel(); } catch (e) {}
+    const src = AC.createBufferSource(); src.buffer = buf;
+    const dry = AC.createGain(); dry.gain.value = 1;
+    src.connect(dry).connect(AC.destination); const h = hall(); if (h) src.connect(h);
+    src.start(AC.currentTime + .15); clipSrc = src;
+  }).catch(() => { delete CLIP[k]; speak(text); });
+}
+
 /* ---------- bağlantı ---------- */
 let client = null, brokerIdx = 0;
 const tp = topics(G.room);
@@ -345,14 +374,14 @@ function deDeal() {
   d.roles = dealRoles(ids, nDE); d.alive = {}; ids.forEach((id) => { d.alive[id] = true; });
   d.ready = {}; d.ph = 'deal'; d.night = 0; d.round = (d.round || 0) + 1; d.leg = {}; d.heal = null; d.healSelf = -9; d.winner = null; d.awarded = false; d.last = null; d.verdict = null;
   push(true); privAll(); render();
-  speak('Karanlık Lord’un gölgesi yeniden Hogwarts’ın üzerinde. Bu akşam aranızdan bazıları ona hizmet ediyor. Telefonunuza bakın ve rolünüzü kimseye göstermeyin.');
+  narrate('de-01', 'Karanlık Lord’un gölgesi yeniden Hogwarts’ın üzerinde. Bu akşam aranızdan bazıları ona hizmet ediyor. Telefonunuza bakın ve rolünüzü kimseye göstermeyin.');
 }
 const aliveIds = () => Object.keys(G.de.roles).filter((id) => G.de.alive[id]);
 const aliveOY = () => aliveIds().filter((id) => G.de.roles[id] === 'oy');
 function deNight() {
   const d = G.de; d.ph = 'night'; d.night++; d.picks = {}; d.acts = {}; d.ends = Date.now() + T.night; d.verdict = null;
   push(true); privAll(); render(); deTimer();
-  SFX.low(); speak(NIGHT_LINES[(d.night - 1) % NIGHT_LINES.length] + ' Herkes telefonuna baksın.');
+  SFX.low(); narrate('de-' + String(2 + (d.night - 1) % NIGHT_LINES.length).padStart(2, '0'), NIGHT_LINES[(d.night - 1) % NIGHT_LINES.length] + ' Herkes telefonuna baksın.');
 }
 function onAct(id, m) {
   const d = G.de; if (G.view !== 'de' || d.ph !== 'night' || !d.alive[id]) return;
@@ -392,8 +421,8 @@ function deMorning() {
   d.last = { night: d.night, victim: saved ? null : victim, saved, role: victim && !saved ? d.roles[victim] : null };
   d.heal = null; d.ph = 'morning';
   push(true); privAll(); render();
-  if (d.last.victim) { SFX.low(); speak('Güneş Kara Göl’ün üzerinden doğuyor. Ama koridorda biri bulundu… ' + pname(victim) + ', taşlaşmış halde. ' + pname(victim) + ' artık konuşamaz; yalnızca izleyebilir.'); }
-  else { SFX.reveal(); speak(d.last.saved ? 'Sabah oldu. Gece bir lanet atıldı, ama hedefine ulaşmadı. Şifacı doğru kişiyi korudu.' : 'Sabah oldu. Gece sessiz geçti, kimse zarar görmedi.'); }
+  if (d.last.victim) { SFX.low(); narrate('de-07', 'Güneş Kara Göl’ün üzerinden doğuyor. Ama koridorda biri bulundu… ' + pname(victim) + ', taşlaşmış halde. ' + pname(victim) + ' artık konuşamaz; yalnızca izleyebilir.'); }
+  else { SFX.reveal(); narrate(d.last.saved ? 'de-08' : 'de-09', d.last.saved ? 'Sabah oldu. Gece bir lanet atıldı, ama hedefine ulaşmadı. Şifacı doğru kişiyi korudu.' : 'Sabah oldu. Gece sessiz geçti, kimse zarar görmedi.'); }
   setTimeout(() => deCheckWin(), 10);
 }
 function deCheckWin() {
@@ -402,8 +431,8 @@ function deCheckWin() {
   if (w) { d.winner = w; push(true); render(); }
   return w;
 }
-function deDay() { const d = G.de; d.ph = 'day'; d.ends = Date.now() + T.day; push(true); render(); deTimer(); speak('Büyük Salon’da kahvaltı hazır ama kimsenin iştahı yok. Ölüm Yiyenler de bu masada oturuyor. Konuşun, sorgulayın, şüphelerinizi söyleyin.'); }
-function deVote() { const d = G.de; d.ph = 'vote'; d.votes = {}; d.ends = Date.now() + T.vote; push(true); privAll(); render(); deTimer(); speak('Karar zamanı. Azkaban’a kimin gideceğini telefonunuzdan seçin.'); }
+function deDay() { const d = G.de; d.ph = 'day'; d.ends = Date.now() + T.day; push(true); render(); deTimer(); narrate('de-10', 'Büyük Salon’da kahvaltı hazır ama kimsenin iştahı yok. Ölüm Yiyenler de bu masada oturuyor. Konuşun, sorgulayın, şüphelerinizi söyleyin.'); }
+function deVote() { const d = G.de; d.ph = 'vote'; d.votes = {}; d.ends = Date.now() + T.vote; push(true); privAll(); render(); deTimer(); narrate('de-11', 'Karar zamanı. Azkaban’a kimin gideceğini telefonunuzdan seçin.'); }
 function onVote(id, m) {
   const d = G.de; if (G.view !== 'de' || d.ph !== 'vote' || !d.alive[id]) return;
   const x = String(m.x || ''); if (x !== 'x' && (!d.alive[x] || x === id)) return;
@@ -419,8 +448,8 @@ function deVerdict() {
   if (ex) d.alive[ex] = false;
   d.verdict = { counts, ex, role: ex ? d.roles[ex] : null, tie: max > 0 && top.length > 1, none: max === 0 };
   d.ph = 'verdict'; push(true); privAll(); render();
-  if (ex) { SFX.low(); speak(pname(ex) + ' Azkaban’a götürülüyor. Ruh Emiciler kapıda bekliyor… ' + (d.verdict.role === 'oy' ? 'Doğru karar. ' + pname(ex) + ' bir Ölüm Yiyendi.' : 'Ama ' + pname(ex) + ' masumdu. Rolü: ' + ROLES[d.verdict.role].n + '.')); }
-  else speak(d.verdict.tie ? 'Oylar eşit çıktı. Bugün kimse Azkaban’a gitmiyor. Ama gece yine gelecek.' : 'Kimse oy vermedi. Ölüm Yiyenler bu sessizlikten çok memnun.');
+  if (ex) { SFX.low(); narrate(d.verdict.role === 'oy' ? 'de-12' : 'de-13', pname(ex) + ' Azkaban’a götürülüyor. Ruh Emiciler kapıda bekliyor… ' + (d.verdict.role === 'oy' ? 'Doğru karar. ' + pname(ex) + ' bir Ölüm Yiyendi.' : 'Ama ' + pname(ex) + ' masumdu. Rolü: ' + ROLES[d.verdict.role].n + '.')); }
+  else narrate(d.verdict.tie ? 'de-14' : 'de-15', d.verdict.tie ? 'Oylar eşit çıktı. Bugün kimse Azkaban’a gitmiyor. Ama gece yine gelecek.' : 'Kimse oy vermedi. Ölüm Yiyenler bu sessizlikten çok memnun.');
   deCheckWin();
 }
 function deEnd() {
@@ -436,7 +465,7 @@ function deEnd() {
     d.awarded = true; G.done.de = true;
   }
   push(true); privAll(); render(); SFX.cup();
-  speak(d.winner === 'oy' ? 'Hogwarts düştü. Karanlık İşaret şatonun üzerinde parlıyor. Ölüm Yiyenler kazandı.' : 'Son Ölüm Yiyen de Azkaban’da. Hogwarts yeniden güvende. Kazanan Hogwarts!');
+  narrate(d.winner === 'oy' ? 'de-16' : 'de-17', d.winner === 'oy' ? 'Hogwarts düştü. Karanlık İşaret şatonun üzerinde parlıyor. Ölüm Yiyenler kazandı.' : 'Son Ölüm Yiyen de Azkaban’da. Hogwarts yeniden güvende. Kazanan Hogwarts!');
 }
 function deTimer() {
   clearInterval(deTick);
@@ -892,7 +921,7 @@ function renderControls() {
   }
   if (G.view === 'kbb') b = G.kbb.cur ? '<button class="btn" data-a="kbbnext">Sıradaki kişi</button>' : '';
   if (G.view === 'de') {
-    const voice = '<button class="btn" data-a="voice">Anlatıcı sesi: ' + (G.voice ? (trVoice ? 'açık' : 'cihazda yok') : 'kapalı') + '</button>';
+    const voice = '<button class="btn" data-a="voice">Anlatıcı sesi: ' + (G.voice ? (clipsOK || trVoice ? 'açık' : 'cihazda yok') : 'kapalı') + '</button>';
     if (d.ph === 'idle') b = voice + '<button class="btn primary" data-a="dedeal"' + (plist().length >= 4 ? '' : ' disabled') + '>Rolleri dağıt</button>';
     if (d.ph === 'deal') b = '<button class="btn" data-a="dedeal">Yeniden dağıt</button><button class="btn primary' + (Object.keys(d.ready).length === Object.keys(d.roles).length ? ' glow' : '') + '" data-a="denight">Geceyi başlat</button>';
     if (d.ph === 'night') b = voice + '<button class="btn" data-a="demorning">Sabahı getir</button>';
