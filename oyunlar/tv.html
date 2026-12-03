@@ -143,18 +143,22 @@ function loadClip(k) {
   return CLIP[k];
 }
 function narrate(k, text) {
-  if (!G.voice) return;
+  if (!G.voice) return Promise.resolve(null);
   audio();
-  if (!clipsOK || !AC) return speak(text);
-  loadClip(k).then((buf) => {
+  if (!clipsOK || !AC) { if (text) speak(text); return Promise.resolve(null); }
+  return loadClip(k).then((buf) => {
     try { if (clipSrc) clipSrc.stop(); } catch (e) {}
     try { speechSynthesis.cancel(); } catch (e) {}
     const src = AC.createBufferSource(); src.buffer = buf;
     const dry = AC.createGain(); dry.gain.value = 1;
     src.connect(dry).connect(AC.destination); const h = hall(); if (h) src.connect(h);
     src.start(AC.currentTime + .15); clipSrc = src;
-  }).catch(() => { delete CLIP[k]; speak(text); });
+    return Date.now() + 150;
+  }).catch(() => { delete CLIP[k]; if (text) speak(text); return null; });
 }
+/* Şapka şarkısı: satırlar kayıttaki sözlerle aynı anda belirir */
+const SONG_T = [0.24, 3.52, 8.16, 11.12, 14.79, 17.68, 20.95, 23.76, 27.04, 30.16, 33.12, 36.24, 39.68, 43.04, 46.56, 49.84];
+let songT0 = 0, songRec = false;
 
 /* ---------- bağlantı ---------- */
 let client = null, brokerIdx = 0;
@@ -274,7 +278,9 @@ function sortCeremony() {
   G.sort.order = ids.slice().sort((a, b) => pname(a).localeCompare(pname(b), 'tr'));
   G.sort.idx = -1; G.sort.step = 'think'; G.sort.ph = 'song';
   ids.forEach((id) => { G.players[id].house = null; });
+  songRec = !!(G.voice && clipsOK); songT0 = Date.now() + (songRec ? 400 : 0);
   push(true); render(); SFX.low();
+  narrate('sp-sarki', '').then((t) => { if (t && G.sort.ph === 'song') { songT0 = t; songRec = true; render(); } else if (!t && songRec) { songRec = false; songT0 = Date.now(); render(); } });
 }
 let thinkT = null;
 function rankTop(sc) { return HK.slice().sort((a, b) => sc[b] - sc[a])[0]; }
@@ -283,10 +289,11 @@ function sortNext() {
   if (s.ph === 'song') { s.ph = 'ceremony'; s.idx = -1; s.step = 'think'; }
   if (s.step === 'think' && s.idx >= 0) return sortShow();
   s.idx++;
-  if (s.idx >= s.order.length) { s.ph = 'done'; G.done.sort = true; push(true); render(); SFX.cup(); speak('Seçmen Şapka kararını verdi. Hogwarts’a hoş geldiniz.'); return; }
+  if (s.idx >= s.order.length) { s.ph = 'done'; G.done.sort = true; push(true); render(); SFX.cup(); narrate('sp-son', 'Seçmen Şapka kararını verdi. Hogwarts’a hoş geldiniz.'); return; }
   s.step = 'think'; push(true); render();
   const cid = s.order[s.idx];
-  speak(pname(cid) + '… ' + ((s.lines || {})[cid] || 'Hmm. Zor. Çok zor.'));
+  try { if (clipSrc) clipSrc.stop(); } catch (e) {}
+  if (!clipsOK) speak(pname(cid) + '… ' + ((s.lines || {})[cid] || 'Hmm. Zor. Çok zor.'));
   thinkT = setTimeout(sortShow, (s.close || {})[cid] ? T.thinkLong : T.think);
 }
 function sortShow() {
@@ -295,7 +302,7 @@ function sortShow() {
   s.step = 'show';
   if (G.players[id]) G.players[id].house = s.alloc[id];
   push(true); render(); SFX.reveal(); setTimeout(() => SFX.cheer(), 650);
-  speak(HOUSES[s.alloc[id]].n + '!');
+  narrate('sp-' + s.alloc[id], HOUSES[s.alloc[id]].n + '!');
 }
 
 /* ================= KİM BU BÜYÜCÜ? (kart alındaki telefonda) ================= */
@@ -505,13 +512,13 @@ setInterval(() => {
 
 /* ================= EV KUPASI ================= */
 function cupOrder() { const t = totals(); return activeHouses().sort((a, b) => t[b] - t[a]); }
-function cupReveal() { G.cup.ph = 'reveal'; G.cup.step = 0; push(true); render(); speak('Ev Kupası sahibini bulmak üzere.'); }
+function cupReveal() { G.cup.ph = 'reveal'; G.cup.step = 0; push(true); render(); narrate('cup-giris', 'Ev Kupası sahibini bulmak üzere.'); }
 function cupStep() {
   const n = cupOrder().length; if (G.cup.step >= n) return;
   G.cup.step++; push(true); render();
   const ord = cupOrder(); const k = ord[n - G.cup.step];
-  if (G.cup.step === n) { SFX.cup(); speak('Ve bu yılın Ev Kupası… ' + HOUSES[k].n + '!'); G.done.cup = true; save(); }
-  else { SFX.reveal(); speak((n - G.cup.step + 1) + '. sırada, ' + HOUSES[k].n + '.'); }
+  if (G.cup.step === n) { SFX.cup(); narrate('cup-kazanan-' + k, 'Ve bu yılın Ev Kupası… ' + HOUSES[k].n + '!'); G.done.cup = true; save(); }
+  else { SFX.reveal(); narrate('cup-' + (n - G.cup.step + 1) + '-' + k, (n - G.cup.step + 1) + '. sırada, ' + HOUSES[k].n + '.'); }
 }
 
 /* ================= QUIZ ================= */
@@ -598,9 +605,10 @@ function vSort() {
       '<div class="count-line"><b class="num">' + done + '</b> / ' + ps.length + ' hazır</div></div>';
   }
   if (s.ph === 'song') {
-    let k = 0;
+    let k = 0; const off = ((songT0 || Date.now()) - Date.now()) / 1000;
+    const dl = (i) => (songRec ? SONG_T[i] - .25 : 0.6 + i * 1.15) + off;
     return topline('Seçmen Şapka', 'Şapka’nın şarkısı') + '<div class="song"><div class="song-hat">' + avatar('sapka') + '</div><div class="song-body">' +
-      HAT_SONG.map((st) => '<p class="stanza">' + st.map((l) => '<span style="animation-delay:' + (0.6 + (k++) * 1.15).toFixed(2) + 's">' + esc(l) + '</span>').join('') + '</p>').join('') + '</div></div>';
+      HAT_SONG.map((st) => '<p class="stanza">' + st.map((l) => '<span style="animation-delay:' + dl(k++).toFixed(2) + 's">' + esc(l) + '</span>').join('') + '</p>').join('') + '</div></div>';
   }
   if (s.ph === 'ceremony') {
     const id = s.order[s.idx]; const p = P(id) || { name: '?', av: 'asa' };
