@@ -383,11 +383,11 @@ body.dreaming .tile:nth-child(6),body.dreaming .tile:nth-child(6)::after{animati
 @keyframes sheen{0%{transform:translateX(-120%);opacity:0}3%{opacity:1}14%{transform:translateX(120%);opacity:1}15%,100%{transform:translateX(120%);opacity:0}}
 @keyframes tileglow{0%,100%{border-color:var(--line)}6%{border-color:rgba(201,164,92,.7);box-shadow:0 0 30px rgba(201,164,92,.12)}16%{border-color:var(--line);box-shadow:none}}
 /* Ay ışığı salonu: cam kartlar, salon arkadan görünsün */
-body[data-bg="ay"] .tile{background:linear-gradient(180deg,rgba(255,240,210,.06),rgba(0,0,0,.2)),rgba(10,14,30,.6);backdrop-filter:blur(24px) saturate(1.05) brightness(.85);-webkit-backdrop-filter:blur(24px) saturate(1.05) brightness(.85);border-color:rgba(201,164,92,.26)}
+body[data-bg="ay"] .tile{background:linear-gradient(180deg,rgba(255,240,210,.06),rgba(0,0,0,.18)),rgba(10,14,30,.5);backdrop-filter:blur(12px) saturate(1.1) brightness(.9);-webkit-backdrop-filter:blur(12px) saturate(1.1) brightness(.9);border-color:rgba(201,164,92,.26)}
 body[data-bg="ay"] .tile .tn,body[data-bg="ay"] .tile .td{text-shadow:0 1px 8px rgba(0,0,0,.55)}
 /* fadein dolgusu bitince bırakılsın: aksi halde .screen bulanıklığı keser ve kartlar arkayı net gösterir */
 body.hub .screen{animation-fill-mode:backwards}
-body[data-bg="ay"] .hub .qrcard{background:rgba(10,14,30,.72);backdrop-filter:blur(24px) brightness(.85);-webkit-backdrop-filter:blur(24px) brightness(.85)}
+body[data-bg="ay"] .hub .qrcard{background:rgba(10,14,30,.64);backdrop-filter:blur(14px) brightness(.9);-webkit-backdrop-filter:blur(14px) brightness(.9)}
 body[data-bg="ay"] #amb .fog.f1{opacity:.55}
 body[data-bg="ay"] #amb .fog.f2{opacity:.42}
 /* Okunabilirlik: TV mesafesinde küçük etiketler en az ~16 yay dakikası */
