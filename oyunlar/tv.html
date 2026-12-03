@@ -447,10 +447,31 @@ function deTimer() {
       clearInterval(deTick);
       if (d.ph === 'night') deMorning();
       else if (d.ph === 'vote') deVerdict();
-      else { SFX.end(); render(); }
+      else { SFX.end(); deVote(); }
     }
   }, 250);
 }
+
+/* Otomatik akış: sabah, karar ve herkes hazır olunca kendiliğinden ilerler */
+const AUTO = { deal: 5000 / SPEED, morning: 11000 / SPEED, verdict: 10000 / SPEED, win: 8000 / SPEED };
+let deAuto = { key: '', at: 0 };
+function deAutoInfo() {
+  const d = G.de; if (G.view !== 'de') return null;
+  if (d.ph === 'deal' && d.roles && Object.keys(d.roles).length && Object.keys(d.ready || {}).length >= Object.keys(d.roles).length) return { key: 'deal|' + d.round, ms: AUTO.deal, t: 'Gece' };
+  if (d.ph === 'morning' || d.ph === 'verdict') return { key: d.ph + '|' + d.round + '|' + d.night, ms: d.winner ? AUTO.win : AUTO[d.ph], t: d.winner ? 'Sonuç' : d.ph === 'morning' ? 'Tartışma' : 'Gece' };
+  return null;
+}
+setInterval(() => {
+  const inf = deAutoInfo();
+  if (!inf) { if (deAuto.key) { deAuto = { key: '', at: 0 }; } return; }
+  if (deAuto.key !== inf.key) { deAuto = { key: inf.key, at: Date.now() + inf.ms }; renderControls(); }
+  const left = deAuto.at - Date.now();
+  const el = $('#deauto'); if (el) el.innerHTML = inf.t + ' <b>' + Math.max(0, Math.ceil(left / 1000)) + '</b> sn içinde başlıyor';
+  if (left <= 0) {
+    deAuto.at = Infinity; const d = G.de;
+    if (d.ph === 'deal') deNight(); else if (d.winner) deEnd(); else if (d.ph === 'morning') deDay(); else deNight();
+  }
+}, 250);
 
 /* ================= EV KUPASI ================= */
 function cupOrder() { const t = totals(); return activeHouses().sort((a, b) => t[b] - t[a]); }
@@ -881,6 +902,7 @@ function renderControls() {
     if (d.ph === 'verdict') b = voice + (d.winner ? '<button class="btn primary glow" data-a="deend">Sonucu göster</button>' : '<button class="btn primary" data-a="denight">Geceye geç</button>');
     if (d.ph === 'end') b = '<button class="btn" data-a="desetup">Yeni tur</button><button class="btn primary" data-a="cupgo">Ev Kupası’na bak</button>';
     if (d.ph !== 'idle' && d.ph !== 'end') b = '<button class="btn ghost" data-a="deabort">Oyunu bitir</button>' + b;
+    if (deAutoInfo()) b = '<span class="de-auto" id="deauto"></span>' + b;
   }
   if (G.view === 'cup') {
     if (G.cup.ph === 'live') b = '<button class="btn primary" data-a="cupreveal"' + (activeHouses().length ? '' : ' disabled') + '>Kupayı aç</button>';

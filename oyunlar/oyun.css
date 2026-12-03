@@ -595,3 +595,5 @@ body.kfull-on{overflow:hidden}
 .hcup:hover,.hcup:focus-visible{box-shadow:0 0 28px rgba(226,181,78,.35);transform:translateY(-2px)}
 .hcup .hc-i{width:58%;height:58%;filter:drop-shadow(0 0 10px rgba(226,181,78,.5))}
 @media (max-width:900px){.hstrip:not(.pre){grid-template-columns:repeat(2,1fr)}.hcup{grid-column:span 2;justify-self:center;width:5em;height:auto}}
+.de-auto{margin-right:.6em;font:600 .78em/1 Archivo,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);white-space:nowrap}
+.de-auto b{display:inline-block;min-width:1.4em;text-align:center;font-size:1.25em;color:#f3e2b0}
