@@ -33,14 +33,14 @@ const DECK = [
   { z: 3, n: 'Neredeyse Kafasız Nick', c: 'Hayalet' },
   { z: 3, n: 'Şahgaga', c: 'Yaratık' },
   { z: 3, n: 'Fawkes', c: 'Yaratık' },
-  { z: 3, n: 'Tüylü', c: 'Yaratık' },
+  { z: 3, n: 'Fluffy', c: 'Yaratık' },
   { z: 3, n: 'Çapulcu Haritası', c: 'Nesne' },
   { z: 3, n: 'Zaman Döndürücü', c: 'Nesne' },
   { z: 3, n: 'Görünmezlik Pelerini', c: 'Nesne' },
   { z: 3, n: 'Seçmen Şapka', c: 'Nesne' },
 ];
 // Fotoğraflar: img/kart/<slug>.jpg. Fotoğrafı olmayan kartta kemerde baş harfler görünür.
-const PHOTO = new Set(['harry-potter', 'hermione-granger', 'ron-weasley', 'albus-dumbledore', 'lord-voldemort', 'severus-snape', 'rubeus-hagrid', 'draco-malfoy', 'minerva-mcgonagall', 'sirius-black', 'dobby', 'bellatrix-lestrange', 'neville-longbottom', 'luna-lovegood', 'ginny-weasley', 'remus-lupin', 'dolores-umbridge', 'lucius-malfoy', 'cedric-diggory', 'gilderoy-lockhart', 'deli-goz-moody', 'kilkuyruk', 'molly-weasley', 'sybill-trelawney', 'horace-slughorn', 'gellert-grindelwald', 'kreacher', 'inleyen-myrtle', 'neredeyse-kafasiz-nick', 'sahgaga', 'fawkes', 'capulcu-haritasi', 'zaman-dondurucu', 'gorunmezlik-pelerini', 'secmen-sapka', 'tuylu']);
+const PHOTO = new Set(['harry-potter', 'hermione-granger', 'ron-weasley', 'albus-dumbledore', 'lord-voldemort', 'severus-snape', 'rubeus-hagrid', 'draco-malfoy', 'minerva-mcgonagall', 'sirius-black', 'dobby', 'bellatrix-lestrange', 'neville-longbottom', 'luna-lovegood', 'ginny-weasley', 'remus-lupin', 'dolores-umbridge', 'lucius-malfoy', 'cedric-diggory', 'gilderoy-lockhart', 'deli-goz-moody', 'kilkuyruk', 'molly-weasley', 'sybill-trelawney', 'horace-slughorn', 'gellert-grindelwald', 'kreacher', 'inleyen-myrtle', 'neredeyse-kafasiz-nick', 'sahgaga', 'fawkes', 'capulcu-haritasi', 'zaman-dondurucu', 'gorunmezlik-pelerini', 'secmen-sapka', 'fluffy']);
 const slug = (n) => n.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const photo = (d) => PHOTO.has(slug(d.n)) ? 'img/kart/' + slug(d.n) + '.jpg' : null;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
