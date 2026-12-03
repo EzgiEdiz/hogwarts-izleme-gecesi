@@ -492,7 +492,6 @@ const TILES = [
   { k: 'sort', n: 'Seçmen Şapka', d: 'Herkes binasına ayrılır' },
   { k: 'kbb', n: 'Kim Bu Büyücü?', d: 'Sırtın TV’ye dönük, evet ya da hayır' },
   { k: 'quiz', n: 'Bilgi Yarışması', d: 'Sorular TV’de, cevaplar telefonda' },
-  { k: 'potion', n: 'İksir Yarışması', d: 'Kör tadım, binalar yarışır' },
   { k: 'de', n: 'Ölüm Yiyen Kim?', d: 'Aramızdaki hainleri bul' },
   { k: 'cup', n: 'Ev Kupası', d: 'Kazanan bina açıklanır' }
 ];
@@ -641,7 +640,7 @@ function vDe() {
   const d = G.de, ps = plist();
   const head = topline('Ölüm Yiyen Kim?', d.night ? (d.ph === 'night' ? d.night + '. gece' : d.night + '. gün') : '');
   if (d.ph === 'idle') {
-    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">V · Dizi öncesi</span><h1>Aramızda <em>biri</em> var</h1>' +
+    return head + '<div class="intro"><div class="intro-l"><span class="eyebrow">IV · Dizi öncesi</span><h1>Aramızda <em>biri</em> var</h1>' +
       '<p class="lede">Anlatıcı telefonlar. Gece herkes telefonuna bakar ve bir seçim yapar, kimin ne yaptığı belli olmaz. Gündüz tartışılır, oylanır. Ölüm Yiyenler Azkaban’a gidene ya da Hogwarts’ı ele geçirene kadar sürer.</p>' +
       '<div class="setting">Ölüm Yiyen sayısı <button class="seg' + (d.nDE === 1 ? ' on' : '') + '" data-nde="1">1</button><button class="seg' + (d.nDE === 2 ? ' on' : '') + '" data-nde="2">2</button>' +
       '<span class="muted">' + (ps.length < 6 && d.nDE === 2 ? '6 kişiden azsa 1 olur' : '') + '</span></div></div>' +
