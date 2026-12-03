@@ -194,8 +194,8 @@ function card3d(d, opt) {
   let edges = ''; for (let i = 0; i < 5; i++) edges += '<i class="k3-side"><b' + (i === 2 ? ' style="transform:rotate(180deg)"' : '') + '>' + (i === 1 || i === 4 ? 'Ünlü Cadılar' : i === 2 ? 'Çikolatalı Kurbağa' : '✦') + '</b></i>';
   return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + (opt.rest ? ' data-rest="1"' : '') + (opt.back ? ' data-back="1"' : '') + '>' +
     '<div class="k3-shadow"></div><div class="k3-in">' + edges +
-    '<div class="k3-face k3-front">' + card(d) + '<i class="k3-glare"></i></div>' +
-    '<div class="k3-face k3-back">' + backFrog(d) + '<i class="k3-glare"></i></div></div></div>';
+    '<div class="k3-face k3-front">' + card(d) + '<i class="k3-glare"></i><i class="k3-sheen"></i></div>' +
+    '<div class="k3-face k3-back">' + backFrog(d) + '<i class="k3-glare"></i><i class="k3-sheen"></i></div></div></div>';
 }
 // jiroskop: tek dinleyici, tüm kartlar paylaşır
 const tilt = { x: 0, y: 0, on: false, g0: null, b0: null };
@@ -219,7 +219,7 @@ addEventListener('deviceorientation', onOri);
 function animate(root) {
   (root || document).querySelectorAll('.k3:not([data-live])').forEach((el) => {
     el.dataset.live = '1';
-    const inner = el.querySelector('.k3-in'), sh = el.querySelector('.k3-shadow'), glares = el.querySelectorAll('.k3-glare');
+    const inner = el.querySelector('.k3-in'), sh = el.querySelector('.k3-shadow'), glares = el.querySelectorAll('.k3-glare'), sheens = el.querySelectorAll('.k3-sheen');
     const useTilt = el.dataset.tilt !== '0', rest = el.dataset.rest ? { x: 12, y: -26 } : { x: 0, y: 0 };
     const sides = el.querySelectorAll('.k3-side');
     const size = () => {
@@ -252,6 +252,10 @@ function animate(root) {
       const n = ((ry % 360) + 540) % 360 - 180; // -180..180, 0 = ön yüz
       const lx = 50 - Math.sin(ry * Math.PI / 180) * 60, ly = 30 + tx * 1.6;
       glares.forEach((g) => { g.style.setProperty('--gx', lx.toFixed(1) + '%'); g.style.setProperty('--gy', ly.toFixed(1) + '%'); g.style.opacity = (.35 + Math.min(.45, Math.abs(Math.sin(ry * Math.PI / 180)) * .5 + Math.abs(tx) / 60)).toFixed(2); });
+      // ışık yansıması: kart döndükçe çapraz bir parıltı yüzeyden kayar
+      const a = Math.max(-1, Math.min(1, Math.sin(n * Math.PI / 180) * 3.2 + tx / 40));
+      const sp = (50 - a * 26).toFixed(1) + '%', so = (.55 + Math.min(.45, Math.abs(a) * .6)).toFixed(2);
+      sheens.forEach((g) => { g.style.setProperty('--sp', sp); g.style.opacity = so; });
       sh.style.transform = 'translateX(' + (-ty * .5).toFixed(1) + '%) scaleX(' + (.55 + .45 * Math.abs(Math.cos(n * Math.PI / 180))).toFixed(3) + ')';
       requestAnimationFrame(loop);
     };
