@@ -185,10 +185,11 @@ function fit(root) {
   (root || document).querySelectorAll('.pn').forEach((t) => { let s = 44; t.setAttribute('font-size', s); while (t.getComputedTextLength() > 370 && s > 14) { s -= 1; t.setAttribute('font-size', s); } });
 }
 /* ---------- 3D kart: kalınlık, ön/arka yüz, parlama; eğme (jiroskop) ve parmakla çevirme ---------- */
-const EDGE = 14; // kenar katmanı sayısı (kalınlık)
+// Kutu: beşgen çikolata kutusu gibi derin; yan yüzler gerçek 3D panel (geometri boyutta hesaplanır)
+const PTS = [[360, 6], [714, 262], [579, 684], [141, 684], [6, 262]], DEPTH = .2;
 function card3d(d, opt) {
   opt = opt || {};
-  let edges = ''; for (let i = 0; i < EDGE; i++) edges += '<i class="k3-edge" style="--f:' + (i / (EDGE - 1) - .5).toFixed(3) + ';--l:' + (1 - Math.abs(i / (EDGE - 1) - .5) * .9).toFixed(2) + '"></i>';
+  let edges = ''; for (let i = 0; i < 5; i++) edges += '<i class="k3-side"><b' + (i === 2 ? ' style="transform:rotate(180deg)"' : '') + '>' + (i === 1 || i === 4 ? 'Ünlü Cadılar' : i === 2 ? 'Çikolatalı Kurbağa' : '✦') + '</b></i>';
   return '<div class="k3' + (opt.cls ? ' ' + opt.cls : '') + '"' + (opt.drag ? ' data-drag="1"' : '') + (opt.tilt === false ? ' data-tilt="0"' : '') + (opt.intro ? ' data-intro="1"' : '') + (opt.sway ? ' data-sway="1"' : '') + (opt.rest ? ' data-rest="1"' : '') + '>' +
     '<div class="k3-shadow"></div><div class="k3-in">' + edges +
     '<div class="k3-face k3-front">' + card(d) + '<i class="k3-glare"></i></div>' +
@@ -217,8 +218,18 @@ function animate(root) {
   (root || document).querySelectorAll('.k3:not([data-live])').forEach((el) => {
     el.dataset.live = '1';
     const inner = el.querySelector('.k3-in'), sh = el.querySelector('.k3-shadow'), glares = el.querySelectorAll('.k3-glare');
-    const useTilt = el.dataset.tilt !== '0', rest = el.dataset.rest ? { x: 7, y: -16 } : { x: 0, y: 0 };
-    const size = () => el.style.setProperty('--th', Math.max(4, el.offsetWidth * .03).toFixed(1) + 'px'); size(); addEventListener('resize', size);
+    const useTilt = el.dataset.tilt !== '0', rest = el.dataset.rest ? { x: 12, y: -26 } : { x: 0, y: 0 };
+    const sides = el.querySelectorAll('.k3-side');
+    const size = () => {
+      const W = el.offsetWidth, k = W / 720, D = Math.max(6, W * DEPTH); el.style.setProperty('--th', D.toFixed(1) + 'px');
+      sides.forEach((sd, i) => {
+        const A = PTS[i], B = PTS[(i + 1) % 5], dx = (B[0] - A[0]) * k, dy = (B[1] - A[1]) * k, L = Math.hypot(dx, dy) + 1.5;
+        const mx = (A[0] + B[0]) / 2 * k, my = (A[1] + B[1]) / 2 * k, a = Math.atan2(dy, dx) * 180 / Math.PI;
+        const nx = dy / L, ny = -dx / L, lit = .62 + .38 * Math.max(0, -ny * .85 - nx * .35) + .1 * Math.max(0, ny);
+        sd.style.cssText = 'width:' + L.toFixed(1) + 'px;height:' + D.toFixed(1) + 'px;left:' + (mx - L / 2).toFixed(1) + 'px;top:' + (my - D / 2).toFixed(1) + 'px;transform:rotateZ(' + a.toFixed(2) + 'deg) rotateX(90deg);--l:' + lit.toFixed(2) + ';font-size:' + (D * .26).toFixed(1) + 'px';
+      });
+    };
+    size(); addEventListener('resize', size);
     let rot = el.dataset.intro ? -540 : 0, vel = 0, target = 0, drag = null, tx = 0, ty = 0, t0 = performance.now();
     if (el.dataset.drag) {
       el.addEventListener('pointerdown', (e) => { motion(); drag = { x: e.clientX, r: rot, t: e.timeStamp, lx: e.clientX }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
