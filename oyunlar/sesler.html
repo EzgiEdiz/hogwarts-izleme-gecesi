@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ses Denemesi · Hogwarts’a Dönüş</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0d1a;--bg2:#121733;--ink:#ece4d2;--mute:#a69f8f;--gold:#c9a45c;--line:rgba(201,164,92,.22);--line2:rgba(201,164,92,.45);--ok:#7fbf8e;--bad:#e07a6a;--serif:"Bodoni Moda",Georgia,serif;--sans:"Archivo",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1b2350 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+main{max-width:880px;margin:0 auto;padding:48px 16px 80px}
+.eyebrow{color:var(--gold);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(34px,6vw,56px);line-height:1;margin:.3em 0 .35em}
+h1 em{font-style:italic;color:var(--gold)}
+.lede{color:var(--mute);font-size:17px;line-height:1.55;max-width:36em;margin:0 0 28px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:36px}
+button{font:inherit;color:inherit;cursor:pointer}
+.big{background:var(--gold);color:#16120a;border:0;border-radius:999px;padding:14px 24px;font-weight:600;font-size:16px}
+.ghost{background:transparent;border:1px solid var(--line2);border-radius:999px;padding:13px 20px;font-size:15px}
+.status{margin-left:auto;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.status.ok i{background:var(--ok)} .status.bad i{background:var(--bad)}
+section{margin-top:34px}
+h2{font-family:var(--serif);font-weight:500;font-size:26px;margin:0 0 4px}
+h2 small{font-family:var(--sans);font-size:13px;color:var(--mute);letter-spacing:.04em;margin-left:10px;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:14px}
+.clip{display:flex;align-items:center;gap:12px;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .2s,background .2s}
+.clip:hover,.clip:focus-visible{border-color:var(--gold);outline:none}
+.clip .pl{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;color:var(--gold)}
+.clip .pl svg{width:12px;height:12px;margin-left:2px}
+.clip .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.clip .t b{font-weight:500;font-size:15px}
+.clip .t span{font-size:12px;color:var(--mute)}
+.clip.playing{border-color:var(--gold);background:rgba(201,164,92,.1)}
+.clip.playing .pl{background:var(--gold);color:#16120a}
+.clip.err{border-color:var(--bad)} .clip.err .t span{color:var(--bad)}
+.note{margin-top:40px;color:var(--mute);font-size:14px;line-height:1.6;border-top:1px solid var(--line);padding-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Oyun Salonu · Ses denemesi</div>
+  <h1>Sesler <em>duyuluyor mu?</em></h1>
+  <p class="lede">Oyundaki bütün kayıtlar burada. Birine dokun, TV’de çalacağı gibi yankılı çalsın. Tarayıcının kendi robot sesi bu sayfada hiç kullanılmaz; duyduğun her şey kayıttır.</p>
+  <div class="bar">
+    <button class="big" id="quick">Hızlı test: Şapka konuşsun</button>
+    <button class="ghost" id="stop">Durdur</button>
+    <span class="status" id="st"><i></i><span>Henüz çalınmadı</span></span>
+  </div>
+  <div id="list"></div>
+  <p class="note">Ses gelmiyorsa: telefonun sessiz anahtarını ve ses düzeyini kontrol et, sonra sayfayı kapatıp yeniden aç. Bir kayıt kırmızı yanarsa adını bana yaz.</p>
+</main>
+<script>
+(function () {
+'use strict';
+const GROUPS = [
+  ['Seçmen Şapka', 'Ses 3', [['sp-sarki', 'Şapka’nın şarkısı', '53 sn'], ['sp-g', 'Gryffindor!'], ['sp-s', 'Slytherin!'], ['sp-r', 'Ravenclaw!'], ['sp-h', 'Hufflepuff!'], ['sp-son', 'Tören kapanışı']]],
+  ['Ev Kupası', 'Akay', [['cup-giris', 'Açılış'],
+    ['cup-4-g', '4. sıra · Gryffindor'], ['cup-4-s', '4. sıra · Slytherin'], ['cup-4-r', '4. sıra · Ravenclaw'], ['cup-4-h', '4. sıra · Hufflepuff'],
+    ['cup-3-g', '3. sıra · Gryffindor'], ['cup-3-s', '3. sıra · Slytherin'], ['cup-3-r', '3. sıra · Ravenclaw'], ['cup-3-h', '3. sıra · Hufflepuff'],
+    ['cup-2-g', '2. sıra · Gryffindor'], ['cup-2-s', '2. sıra · Slytherin'], ['cup-2-r', '2. sıra · Ravenclaw'], ['cup-2-h', '2. sıra · Hufflepuff'],
+    ['cup-kazanan-g', 'Kupa · Gryffindor'], ['cup-kazanan-s', 'Kupa · Slytherin'], ['cup-kazanan-r', 'Kupa · Ravenclaw'], ['cup-kazanan-h', 'Kupa · Hufflepuff']]],
+  ['Ölüm Yiyen Kim?', 'Akay', [['de-01', 'Roller dağıtılıyor'], ['de-02', 'Gece çöküyor · 1'], ['de-03', 'Gece çöküyor · 2'], ['de-04', 'Gece çöküyor · 3'], ['de-05', 'Gece çöküyor · 4'], ['de-06', 'Gece çöküyor · 5'],
+    ['de-07', 'Sabah · biri taşlaştı'], ['de-08', 'Sabah · Şifacı kurtardı'], ['de-09', 'Sabah · sessiz gece'], ['de-10', 'Gündüz tartışması'], ['de-11', 'Oylama'],
+    ['de-12', 'Karar · Ölüm Yiyen yakalandı'], ['de-13', 'Karar · masum gitti'], ['de-14', 'Karar · beraberlik'], ['de-15', 'Karar · oy yok'],
+    ['de-16', 'Son · Ölüm Yiyenler kazandı'], ['de-17', 'Son · Hogwarts kazandı']]]
+];
+const PLAY = '<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z" fill="currentColor"/></svg>';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+document.getElementById('list').innerHTML = GROUPS.map(([h, v, cs]) => '<section><h2>' + esc(h) + '<small>' + esc(v) + ' · ' + cs.length + ' kayıt</small></h2><div class="grid">' +
+  cs.map(([k, t, d]) => '<button class="clip" data-k="' + k + '"><span class="pl">' + PLAY + '</span><span class="t"><b>' + esc(t) + '</b><span>' + esc(d || k) + '</span></span></button>').join('') + '</div></section>').join('');
+
+/* TV ile aynı çalma yolu: WebAudio + salon yankısı, olmazsa <audio> */
+let AC = null, verb = null, cur = null, curBtn = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); }
+function hall() {
+  if (verb || !AC) return verb;
+  const len = Math.floor(AC.sampleRate * 3.2), ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const cv = AC.createConvolver(); cv.buffer = ir; const wet = AC.createGain(); wet.gain.value = .32; cv.connect(wet).connect(AC.destination);
+  return (verb = cv);
+}
+const BUF = {};
+function load(k) {
+  if (!BUF[k]) BUF[k] = fetch('ses/' + k + '.mp3').then((r) => { if (!r.ok) throw new Error('dosya yok'); return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no)));
+  return BUF[k];
+}
+function status(cls, txt) { const s = document.getElementById('st'); s.className = 'status ' + cls; s.lastElementChild.textContent = txt; }
+function stop() { try { if (cur) cur.stop(); } catch (e) {} cur = null; if (curBtn) curBtn.classList.remove('playing'); curBtn = null; }
+function mark(btn) { stop(); curBtn = btn; if (btn) btn.classList.add('playing'); }
+function done(btn) { if (curBtn === btn) { btn.classList.remove('playing'); curBtn = null; } }
+function viaEl(k, btn) {
+  const a = new Audio('ses/' + k + '.mp3'); a.playsInline = true;
+  if (AC) { try { const n = AC.createMediaElementSource(a); n.connect(AC.destination); const h = hall(); if (h) n.connect(h); } catch (e) {} }
+  cur = { stop() { a.pause(); } }; a.onended = () => done(btn);
+  return a.play().then(() => status('ok', 'Kayıt çalıyor (yedek yol)')).catch((e) => { btn && btn.classList.add('err'); done(btn); status('bad', 'Çalınamadı: ' + (e && e.name || 'hata')); });
+}
+function play(k, btn) {
+  audio(); mark(btn); if (btn) btn.classList.remove('err');
+  if (!AC) return viaEl(k, btn);
+  load(k).then((buf) => {
+    if (curBtn !== btn) return;
+    const src = AC.createBufferSource(); src.buffer = buf; src.connect(AC.destination); const h = hall(); if (h) src.connect(h);
+    src.onended = () => done(btn); src.start(AC.currentTime + .05); cur = src;
+    status('ok', 'Kayıt çalıyor');
+  }).catch(() => { delete BUF[k]; if (curBtn === btn) viaEl(k, btn); });
+}
+document.getElementById('list').addEventListener('click', (e) => { const b = e.target.closest('.clip'); if (!b) return; if (b === curBtn) return stop(); play(b.dataset.k, b); });
+document.getElementById('quick').addEventListener('click', () => play('sp-son', document.querySelector('[data-k="sp-son"]')));
+document.getElementById('stop').addEventListener('click', stop);
+})();
+</script>
+</body>
+</html>
